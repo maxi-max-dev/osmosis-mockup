@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Osmosis — interface prototype</title>
+<style>
+:root{
+  /* surfaces */
+  --bg:#0B0E14;
+  --panel:#111621;
+  --card:#151C29;
+  --card-2:#1B2434;
+  --border:#242C3B;
+  --border-soft:rgba(255,255,255,.06);
+  --track:#28303F;
+  /* text */
+  --text:#E7ECF4;
+  --text-2:#98A4B8;
+  --text-3:#5D6779;
+  /* brand & status */
+  --accent:#5B8DFF;   --accent-weak:rgba(91,141,255,.14);
+  --success:#33D69F;  --success-weak:rgba(51,214,159,.14);
+  --danger:#F26D6D;   --danger-weak:rgba(242,109,109,.14);
+  --warn:#F5B451;
+  --gold:#F5C451;     --gold-weak:rgba(245,196,81,.14);
+  /* radius / shadow / glow */
+  --r-card:16px; --r-ctl:12px; --r-pill:999px;
+  --shadow:0 10px 30px rgba(0,0,0,.35);
+  --glow-lit:0 0 0 1px var(--accent), 0 0 18px var(--accent-weak);
+  --glow-mastered:0 0 0 1px var(--success), 0 0 18px var(--success-weak);
+  --glow-gold:0 0 0 1px var(--gold), 0 0 20px var(--gold-weak);
+  /* fonts (system stack, zero download) */
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden}
+
+/* ---------- topbar ---------- */
+.topbar{height:56px;display:flex;align-items:center;gap:16px;padding:0 20px;
+  position:sticky;top:0;z-index:20;border-bottom:1px solid var(--border);background:var(--panel)}
+.brand{font-size:16px;font-weight:600;letter-spacing:.2px}
+.brand .dot{color:var(--accent)}
+.project-chip{font-size:12px;color:var(--text-3);background:var(--card-2);
+  border:1px solid var(--border);padding:4px 10px;border-radius:var(--r-pill)}
+.project-chip b{color:var(--text-2);font-weight:600}
+.project-chip span{color:var(--text-2);font-family:var(--mono)}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:16px}
+.mastery-count{font-size:13px;color:var(--text-2)}
+.mastery-count b{color:var(--success);font-size:14px}
+.hardcore-switch{display:inline-flex;align-items:center;gap:8px;font-size:13px;
+  color:var(--text-2);background:var(--card-2);border:1px solid var(--border);
+  padding:5px 10px 5px 12px;border-radius:var(--r-pill);font-family:var(--font)}
+.hardcore-switch .hc-knob{width:30px;height:18px;border-radius:var(--r-pill);
+  background:var(--track);position:relative;border:1px solid var(--border)}
+.hardcore-switch .hc-knob::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;
+  border-radius:50%;background:var(--text-3)}
+.hardcore-switch.is-locked{opacity:.55;cursor:pointer}
+.hardcore-switch .hc-lock{font-size:12px}
+
+/* ---------- main layout ---------- */
+.main{display:flex;height:calc(100vh - 56px)}
+.skillmap{flex:0 0 40%;min-width:340px;max-width:480px;background:var(--panel);
+  border-right:1px solid var(--border);display:flex;flex-direction:column}
+.skillmap-head{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-3);
+  padding:14px 20px 8px}
+.tree-scroll{flex:1;overflow:auto;padding:8px 16px 24px;position:relative}
+.tree-canvas{position:relative;transition:opacity .5s ease}
+.tree-edges{position:absolute;top:0;left:0;pointer-events:none;overflow:visible}
+
+/* tree nodes */
+.node{position:absolute;width:134px;min-height:40px;padding:6px 10px;border-radius:12px;
+  display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);
+  transition:opacity .45s ease var(--d,0ms), transform .45s ease var(--d,0ms),
+    box-shadow .3s ease, border-color .3s ease, background .3s ease}
+.node .ring{flex:0 0 auto;width:20px;height:20px;border-radius:50%;
+  background:conic-gradient(var(--lit,var(--accent)) calc(var(--s,0)/3 * 360deg), var(--track) 0);
+  --lit:var(--accent)}
+.node .ring::after{content:"";position:absolute}
+.node .nlabel{font:600 12px/1.2 var(--font);color:var(--text);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.node .link{font-size:11px;margin-left:auto}
+/* node states */
+.node.n-locked{opacity:.55}
+.node.n-locked .nlabel{color:var(--text-3)}
+.node.n-learning{border-color:rgba(91,141,255,.5)}
+.node.n-learning .ring{--lit:var(--accent)}
+.node.n-mastered{box-shadow:var(--glow-mastered)}
+.node.n-mastered .ring{--lit:var(--success)}
+.node.n-mastered .nlabel{color:var(--text)}
+.node.n-carried{box-shadow:var(--glow-gold);border-color:rgba(245,196,81,.5)}
+.node.n-carried .ring{--lit:var(--gold)}
+.node.n-carried .nlabel{color:#F6D98A}
+/* branch / root nodes (no card, structural) */
+.node.n-branch{width:120px;background:transparent;border:1px dashed var(--border);opacity:.9}
+.node.n-branch .nlabel{color:var(--text-2);font-weight:600}
+.node.n-root{width:130px;background:var(--card-2);border-color:var(--border)}
+.node.n-root .nlabel{color:var(--text);font-weight:700}
+
+/* tree materialize (one-time grow-in) */
+.tree-canvas.grow-start{opacity:0}
+.tree-canvas.grow-start .node{opacity:0 !important;transform:translateX(-8px)}
+
+/* tree empty hint */
+.tree-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:16px;height:100%;text-align:center;color:var(--text-3);padding:24px}
+.tree-empty p{max-width:220px;font-size:13px;line-height:1.6;margin:0}
+.tree-empty svg{opacity:.35}
+
+/* node pulse (allowed animation #2) */
+@keyframes lit{0%{transform:scale(1)}40%{transform:scale(1.18);filter:brightness(1.4)}100%{transform:scale(1)}}
+.node.just-lit{animation:lit .6s ease}
+
+/* ---------- feed ---------- */
+.feed{flex:1;overflow-y:auto;position:relative}
+.feed-inner{max-width:640px;margin:0 auto;padding:24px 24px 150px;display:flex;flex-direction:column;gap:16px}
+
+/* toast (demo-visibility: "Codex reported") */
+.toast-wrap{position:fixed;top:70px;left:0;right:0;display:flex;justify-content:center;
+  pointer-events:none;z-index:30}
+.toast{max-width:560px;margin:0 16px;background:var(--card-2);border:1px solid var(--border);
+  border-left:3px solid var(--accent);border-radius:12px;padding:10px 14px;box-shadow:var(--shadow);
+  font-size:13px;color:var(--text-2);display:flex;gap:10px;align-items:flex-start;
+  opacity:0;transform:translateY(-10px);transition:opacity .25s ease,transform .25s ease}
+.toast.show{opacity:1;transform:none}
+.toast .toast-icon{flex:0 0 auto}
+.toast b{color:var(--text);font-weight:600}
+.toast .rep{color:var(--text)}
+
+/* carried-over banner */
+.carry-banner{background:linear-gradient(90deg,var(--gold-weak),transparent);
+  border:1px solid rgba(245,196,81,.4);border-radius:12px;padding:12px 16px;
+  font-size:14px;color:#F6D98A;display:flex;align-items:center;gap:10px}
+.carry-banner .x{margin-left:auto;cursor:pointer;color:var(--text-3);font-size:16px}
+
+/* queue badge */
+.queue-badge{align-self:flex-start;font-size:12px;color:var(--warn);
+  background:rgba(245,180,81,.12);border:1px solid rgba(245,180,81,.4);
+  padding:4px 12px;border-radius:var(--r-pill)}
+
+/* ---------- card ---------- */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r-card);
+  padding:20px;box-shadow:var(--shadow)}
+@keyframes cardIn{from{opacity:0;transform:translateY(-12px) scale(.98)}to{opacity:1;transform:none}}
+.card.enter{animation:cardIn .26s ease-out}
+.card-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.kicker{font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:var(--accent)}
+.kicker.review{color:var(--warn)}
+.kicker.required{color:var(--danger)}
+.card-head .cname{font-size:15px;font-weight:600;color:var(--text)}
+.card-head .cid{font-family:var(--mono);font-size:11px;color:var(--text-3)}
+.review-note{margin-top:10px;font-size:13px;color:var(--warn)}
+/* source row (From what your AI just did) */
+.source-row{margin-top:14px;background:var(--accent-weak);border:1px solid rgba(91,141,255,.3);
+  border-radius:10px;padding:10px 12px}
+.source-row .slabel{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);
+  display:flex;align-items:center;gap:6px}
+.source-row .stext{margin-top:4px;font-size:13px;color:var(--text);font-style:italic}
+.lesson{margin-top:16px;font-size:15px;line-height:1.65;color:var(--text)}
+.question{margin-top:18px;font-size:16px;font-weight:600;line-height:1.4;color:var(--text)}
+.opts{margin-top:6px}
+.opt{display:block;width:100%;text-align:left;padding:12px 14px;margin-top:8px;
+  background:var(--card-2);border:1px solid var(--border);border-radius:var(--r-ctl);
+  color:var(--text);font:14px/1.4 var(--font);cursor:pointer;transition:.16s;position:relative}
+.opt:hover{border-color:var(--accent)}
+.opt .opttag{font-family:var(--mono);font-size:11px;color:var(--text-3);margin-right:8px}
+.opt.chosen{transform:scale(.99)}
+.opt.correct{background:var(--success-weak);border-color:var(--success)}
+.opt.correct::before{content:"✓ ";color:var(--success);font-weight:700}
+.opt.wrong{background:var(--danger-weak);border-color:var(--danger)}
+.opt.wrong::before{content:"✗ ";color:var(--danger);font-weight:700}
+.opt.dim{opacity:.45}
+.opt.answer-tag{padding-right:128px}
+.opt.answer-tag::after{content:"Correct answer";position:absolute;right:12px;top:50%;
+  transform:translateY(-50%);font-size:11px;color:var(--success);
+  background:var(--success-weak);padding:2px 8px;border-radius:var(--r-pill)}
+.opt.disabled{cursor:default}
+.opt.disabled:hover{border-color:var(--border)}
+.opt.correct:hover,.opt.wrong:hover{border-color:inherit}
+
+/* reveal (allowed animation #3) */
+.reveal{display:grid;grid-template-rows:0fr;transition:grid-template-rows .24s ease,opacity .24s;opacity:0;margin-top:0}
+.reveal.open{grid-template-rows:1fr;opacity:1;margin-top:14px}
+.reveal>.reveal-inner{overflow:hidden}
+.result-chip{display:inline-block;font-size:12px;font-weight:700;padding:4px 12px;border-radius:var(--r-pill)}
+.result-chip.ok{color:var(--success);background:var(--success-weak)}
+.result-chip.no{color:var(--danger);background:var(--danger-weak)}
+.why{margin-top:12px;font-size:14px;line-height:1.6;color:var(--text-2)}
+.why .why-label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-3);
+  margin-right:8px;font-weight:700}
+.microcopy{margin-top:12px;font-size:13px;color:var(--text-2)}
+.microcopy.ok{color:var(--success)}
+.will-return{position:absolute;top:16px;right:16px;font-size:11px;color:var(--warn);
+  background:rgba(245,180,81,.12);border:1px solid rgba(245,180,81,.35);padding:2px 8px;border-radius:var(--r-pill)}
+.card{position:relative}
+.next-ready{margin-top:14px;display:inline-flex;align-items:center;gap:6px;font-size:13px;
+  color:var(--accent);background:var(--accent-weak);border:1px solid rgba(91,141,255,.3);
+  padding:8px 14px;border-radius:var(--r-ctl);cursor:pointer}
+
+/* skip stamp card */
+.card.skip{border-color:rgba(51,214,159,.4);background:linear-gradient(180deg,var(--success-weak),var(--card))}
+.skip-stamp{display:flex;align-items:center;gap:14px}
+.skip-check{flex:0 0 auto;width:44px;height:44px;border-radius:50%;background:var(--success-weak);
+  border:2px solid var(--success);color:var(--success);display:flex;align-items:center;justify-content:center;
+  font-size:22px;font-weight:700}
+.skip-body .skip-title{font-size:15px;font-weight:600;color:var(--text)}
+.skip-body .skip-sub{margin-top:4px;font-size:13px;color:var(--text-2)}
+.skip-body .skip-stamped{margin-top:8px;display:inline-block;font-size:12px;font-weight:700;color:var(--success);
+  border:1.5px dashed var(--success);border-radius:8px;padding:3px 10px;transform:rotate(-3deg)}
+
+/* collapsed answered rows */
+.collapsed-row{display:flex;align-items:center;gap:10px;height:40px;padding:0 14px;
+  background:var(--card);border:1px solid var(--border);border-radius:12px;font-size:13px;color:var(--text-2)}
+.collapsed-row .mark{font-weight:700}
+.collapsed-row.ok .mark{color:var(--success)}
+.collapsed-row.no .mark{color:var(--danger)}
+.collapsed-row.no{color:var(--text-3)}
+.collapsed-row .tail{margin-left:auto;font-size:11px;color:var(--text-3)}
+
+/* empty / caught-up states */
+.empty-state{max-width:520px;margin:8vh auto 0;text-align:center;padding:24px}
+.empty-state h1{font-size:22px;font-weight:600;margin:0 0 14px}
+.empty-state p{color:var(--text-2);font-size:15px;line-height:1.6;margin:0 auto 20px;max-width:420px}
+.steps{display:flex;flex-direction:column;gap:10px;max-width:360px;margin:0 auto 24px;text-align:left}
+.step{display:flex;align-items:center;gap:12px;color:var(--text-2);font-size:14px}
+.step .num{flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:var(--accent-weak);
+  color:var(--accent);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.breathe{display:inline-flex;align-items:center;gap:8px;color:var(--text-3);font-size:13px;justify-content:center}
+.breathe .dots{display:inline-flex;gap:5px}
+@keyframes breathe{0%,100%{opacity:.25}50%{opacity:1}}
+.breathe .dots i{width:6px;height:6px;border-radius:50%;background:var(--accent);display:inline-block;animation:breathe 1.6s ease-in-out infinite}
+.breathe .dots i:nth-child(2){animation-delay:.25s}
+.breathe .dots i:nth-child(3){animation-delay:.5s}
+.caught-up{text-align:center;color:var(--text-2);font-size:14px;padding:20px;border:1px dashed var(--border);
+  border-radius:12px;background:rgba(255,255,255,.01)}
+
+/* ---------- demo control bar (prototype-only) ---------- */
+.demobar{position:fixed;right:16px;bottom:16px;z-index:40;background:rgba(17,22,33,.92);
+  border:1px solid var(--border);border-radius:14px;padding:10px 12px;box-shadow:var(--shadow);
+  backdrop-filter:blur(6px);opacity:.85;transition:opacity .2s}
+.demobar:hover{opacity:1}
+.demobar-title{font-size:10px;color:var(--text-3);letter-spacing:.04em;margin-bottom:8px;text-transform:uppercase}
+.demobar-btns{display:flex;gap:6px;flex-wrap:wrap;max-width:340px}
+.demobar button{font:12px var(--font);color:var(--text-2);background:var(--card-2);
+  border:1px solid var(--border);border-radius:8px;padding:6px 10px;cursor:pointer}
+.demobar button:hover{border-color:var(--accent);color:var(--text)}
+.demobar button.active{border-color:var(--accent);color:var(--accent);background:var(--accent-weak)}
+.demobar .hint{font-size:10px;color:var(--text-3);margin-top:6px}
+
+/* ---------- hardcore preview modal ---------- */
+.modal-overlay{position:fixed;inset:0;z-index:60;background:rgba(5,7,11,.72);
+  display:flex;align-items:center;justify-content:center;padding:24px}
+.modal{width:min(560px,100%);max-height:88vh;overflow:auto;background:var(--panel);
+  border:1px solid var(--border);border-radius:18px;padding:24px;box-shadow:var(--shadow)}
+.modal-badge{display:inline-block;font-size:12px;font-weight:700;color:var(--warn);
+  background:rgba(245,180,81,.12);border:1px solid rgba(245,180,81,.4);padding:4px 12px;border-radius:var(--r-pill)}
+.modal h2{margin:14px 0 8px;font-size:20px}
+.modal p{color:var(--text-2);font-size:14px;line-height:1.6;margin:0 0 10px}
+.modal p.tradeoff{color:var(--text);font-weight:600}
+.hc-preview{margin-top:16px;border:1px solid rgba(245,180,81,.4);border-radius:14px;overflow:hidden;background:var(--bg)}
+.hc-statusbar{background:rgba(245,180,81,.14);border-bottom:1px solid rgba(245,180,81,.4);
+  color:var(--warn);font-size:13px;font-weight:600;padding:10px 14px}
+.hc-preview .card{margin:14px;box-shadow:none;border-color:rgba(245,180,81,.35)}
+.badge-required{display:inline-block;font-size:11px;font-weight:700;color:var(--danger);
+  background:var(--danger-weak);border:1px solid var(--danger);padding:2px 8px;border-radius:var(--r-pill);margin-left:auto}
+.modal-close{margin-top:18px;width:100%;padding:10px;background:var(--card-2);border:1px solid var(--border);
+  border-radius:var(--r-ctl);color:var(--text);font:14px var(--font);cursor:pointer}
+.modal-close:hover{border-color:var(--accent)}
+[hidden]{display:none !important}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="dot">◐</span> Osmosis</div>
+  <div class="project-chip">project: <span id="projName">my-3d-scene</span></div>
+  <div class="topbar-right">
+    <div class="mastery-count"><b id="mCount">0</b> / <span id="mTotal">0</span> mastered</div>
+    <button class="hardcore-switch is-locked" id="hcBtn" aria-disabled="true"
+      title="Hardcore mode (coming soon): your agent won't take its next task until you answer the current card.">
+      <span class="hc-lock">🔒</span> Hardcore <span class="hc-knob"></span>
+    </button>
+  </div>
+</header>
+
+<main class="main">
+  <aside class="skillmap">
+    <div class="skillmap-head">Skill map</div>
+    <div class="tree-scroll">
+      <div class="tree-empty" id="treeEmpty">
+        <svg width="60" height="60" viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M30 54 V32 M30 32 L14 18 M30 32 L46 18 M30 40 L20 30 M30 40 L42 30"/>
+          <circle cx="14" cy="18" r="3"/><circle cx="46" cy="18" r="3"/>
+          <circle cx="20" cy="30" r="3"/><circle cx="42" cy="30" r="3"/><circle cx="30" cy="30" r="3"/>
+        </svg>
+        <p>Your skill map grows here as your agent works.</p>
+      </div>
+      <div class="tree-canvas" id="treeCanvas" hidden>
+        <svg class="tree-edges" id="treeEdges"></svg>
+      </div>
+    </div>
+  </aside>
+
+  <section class="feed" id="feed">
+    <div class="feed-inner" id="feedInner"></div>
+  </section>
+</main>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<div class="demobar">
+  <div class="demobar-title">Demo controls · 原型演示 (不进比赛 repo)</div>
+  <div class="demobar-btns">
+    <button id="btnNext">▶ Next report</button>
+    <button id="btnAuto">⏵ Auto-play</button>
+    <button id="btnSwitch">⇄ Switch to Project 2</button>
+    <button id="btnReset">↺ Reset</button>
+  </div>
+  <div class="hint">手动步进 / 自动演示 / 切项目验「掌握跟着你走」/ 复位</div>
+</div>
+
+<div class="modal-overlay" id="hcModal" hidden>
+  <div class="modal">
+    <div class="modal-badge">Preview — not active yet</div>
+    <h2>Hardcore mode</h2>
+    <p>When Hardcore is on, your coding agent won't accept its next task until you answer the current card correctly. Miss it, and your agent goes on strike until you do.</p>
+    <p class="tradeoff">Trade-off to decide: motivating, or annoying? Ship it or cut it.</p>
+    <div class="hc-preview">
+      <div class="hc-statusbar">⚠ Agent paused — answer to get it back to work.</div>
+      <div class="card">
+        <div class="card-head">
+          <span class="kicker required">Current card</span>
+          <span class="cname">The camera</span>
+          <span class="badge-required">Required</span>
+        </div>
+        <div class="lesson" style="margin-top:12px">A 3D scene is a whole little world floating in space, but the screen can only show one view of it at a time. The camera decides that view…</div>
+        <div class="question">You load your scene and the screen is completely black. What's the most likely cause?</div>
+        <div class="opts">
+          <div class="opt disabled">The camera is aimed at empty space instead of at the objects.</div>
+          <div class="opt disabled">The objects got deleted automatically when the page loaded.</div>
+          <div class="opt disabled">Ordinary screens can't actually display a 3D scene.</div>
+        </div>
+        <div class="microcopy" style="color:var(--warn)">No skip. No collapse. The only way forward is a correct answer.</div>
+      </div>
+    </div>
+    <button class="modal-close" id="hcClose">Close preview</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   CONTENT — cards keyed by concept_id (shared across projects).
+   The 3 "few-shot" sample cards (threejs / camera / render-loop)
+   are copied verbatim from the design appendix. The rest are
+   authored to the same quality bar.
+   ============================================================ */
+const CARDS = {
+  threejs:{
+    name:"Three.js",
+    source:"Set up a Three.js project and created an empty 3D scene.",
+    lesson:`Your screen only knows how to draw flat things: text, boxes, images. To show a real 3D world with depth, you normally have to talk to the graphics card in its own low-level language, which is painful. Three.js is a toolkit that does that talking for you. You describe the scene in plain, human terms, a box here, a light there, a camera pointed at it, and Three.js turns that into the thousands of tiny instructions your graphics card needs. It's the difference between arranging a stage set with labeled props versus wiring every spotlight by hand. Almost every 3D thing you see on the web is built on it.`,
+    question:"Why did your agent reach for Three.js instead of writing the 3D graphics code directly?",
+    options:[
+      `It hides the painful low-level graphics-card instructions so you can describe the scene in plain terms.`,
+      `It makes the finished web page load noticeably faster than a normal page.`,
+      `It's the only way to put images and text onto a web page at all.`],
+    correct:0,
+    explanation:`Right, Three.js is a translator between your simple description and the graphics card's complex instructions. It isn't about load speed, and plain web pages already handle images and text fine, that was never the problem it solves.`
+  },
+  camera:{
+    name:"The camera",
+    source:"Added a PerspectiveCamera and pointed it at the scene.",
+    lesson:`A 3D scene is a whole little world floating in space, but the screen can only show one view of it at a time. The camera decides that view: where you're standing, which way you're facing, and how wide your field of vision is. Move it up and back and you get a sweeping overhead shot; drop it low and close and the same object feels huge and looming. Nothing about the objects themselves changes, only your vantage point. And if you ever load a 3D scene and see nothing but black, the usual culprit is a camera pointed the wrong way, staring at empty space.`,
+    question:"You load your scene and the screen is completely black, even though you know objects were added. What's the most likely cause?",
+    options:[
+      `The camera is aimed at empty space instead of at the objects.`,
+      `The objects got deleted automatically when the page loaded.`,
+      `Ordinary screens can't actually display a 3D scene.`],
+    correct:0,
+    explanation:`A black screen almost always means the camera is looking the wrong way, not that anything broke. The objects are still there, you just aren't pointed at them, and ordinary screens show 3D scenes all the time.`
+  },
+  "render-loop":{
+    name:"The render loop",
+    source:"Started an animation loop with requestAnimationFrame.",
+    lesson:`A 3D scene isn't a video clip, it's redrawn from scratch over and over, many times a second. Each redraw is one still frame: the code checks where everything is right now, then paints that single moment. Do that about 60 times a second and your eye blends the stills into smooth motion, exactly like flipping through a flipbook. This constant redrawing is the render loop. It's why the scene can react the instant you drag your mouse, the very next frame is already being painted with the new position. It's also why a heavy scene feels laggy: each frame takes too long to paint, so you get fewer of them per second.`,
+    question:"A 3D scene keeps redrawing itself ~60 times a second even while you sit perfectly still. What does all that redrawing buy you?",
+    options:[
+      `The instant anything moves, the next frame already shows it, so motion feels immediate.`,
+      `Each redraw sharpens the picture a little more, like a photo coming into focus.`,
+      `It keeps the graphics card from overheating between frames.`],
+    correct:0,
+    explanation:`Constant redrawing means the next frame is always ready, so interaction feels instant. Extra passes don't sharpen anything, every frame is already full quality, and redrawing does more work, not less, so it's not about cooling.`
+  },
+  geometry:{
+    name:"Geometry (the shape)",
+    source:"Created a BoxGeometry to give the cube its shape.",
+    lesson:`Every 3D object is really two separate things bolted together: its shape, and its surface. Geometry is the shape, the bare skeleton of points and flat faces that says "this is a cube" or "this is a sphere." On its own it has no color, no shine, nothing to look at, think of it as an invisible wire armature, like the frame a sculptor packs clay onto. Change the geometry and you change the silhouette itself: more segments make a ball rounder, fewer make it faceted like a cut gem. You'll notice it whenever a curved object looks blocky, that's usually geometry with too few faces, not a broken texture.`,
+    question:"A sphere in your scene looks blocky and faceted instead of smooth. Where is that most likely coming from?",
+    options:[
+      `Its color material was applied before the lighting was switched on.`,
+      `Its geometry is built from too few faces, so the surface can't look round.`,
+      `The camera is standing too close and exaggerating the curve.`],
+    correct:1,
+    explanation:`Roundness lives in the geometry, more faces means a smoother silhouette. Material and lighting change how a surface looks, not its shape, and moving the camera doesn't add or remove faces.`
+  },
+  material:{
+    name:"Material (the surface)",
+    source:"Applied a MeshStandardMaterial to the cube's surface.",
+    lesson:`If geometry is the shape, material is the skin stretched over it: its color, and how it deals with light. The same cube can be flat matte cardboard, glossy wet plastic, or dull brushed metal without its shape changing at all, that's all material. The key thing material decides is how the surface answers light: a matte one scatters light softly in every direction, a shiny one bounces it back in a tight hot spot you read as a highlight. Swap the material and the object's whole personality changes. You'll notice it most when something looks strangely flat or plastic, the shape is fine, the surface is just telling the wrong story about what it's made of.`,
+    question:"You keep the exact same cube shape but change only its material. What actually changes on screen?",
+    options:[
+      `The number of faces in the cube, making its edges look sharper.`,
+      `How close the camera has to sit before the cube becomes visible.`,
+      `Its color and how its surface catches light, matte, glossy, or metallic.`],
+    correct:2,
+    explanation:`Material is the surface story: color and how light behaves on it, not the shape. Face count belongs to geometry, and material never moves the camera or changes what's visible.`
+  },
+  lighting:{
+    name:"Lighting",
+    source:"Added a directional light and a soft ambient light to the scene.",
+    lesson:`Here's a surprise about 3D on the web: without a light, most objects are simply black. A realistic material doesn't have a built-in color you always see, it only shows color by catching light and bouncing it back to the camera, exactly like real life in a pitch-dark room. So your scene needs lights placed in it, just like a photo studio. One strong light from an angle gives you bright sides and shadowed sides, which is what makes something read as solid and 3D rather than a flat sticker. A gentle fill light stops the shadows going pure black. You'll notice lighting whenever objects look either washed-out and fake or dramatically moody, that's the lights doing their job.`,
+    question:"You add a realistic object to your scene and it shows up pure black, even though it has a color set. What's the most likely reason?",
+    options:[
+      `The render loop stopped, freezing the object on one black frame.`,
+      `There's no light reaching it, so its surface has nothing to bounce back.`,
+      `Its geometry collapsed, leaving a flat black shape with no volume.`],
+    correct:1,
+    explanation:`A realistic surface only shows color by catching light, no light means black. The shape is still intact, and a stopped render loop would freeze motion, not paint everything black.`
+  },
+  animation:{
+    name:"Animating objects",
+    source:"Rotated the cube a little on every frame to make it spin.",
+    lesson:`Animation in 3D isn't a special movie file, it's just you nudging things a tiny bit, over and over, between frames. Remember the scene gets repainted around 60 times a second. To make a cube spin, you turn it a hair, let that frame draw, turn it another hair, draw again. Each step is almost nothing, but stacked 60 times a second your eye reads smooth continuous motion, the same trick as a flipbook. This is why animation and frame rate are linked: on a struggling machine that only paints 20 frames a second, the same spin looks choppy, because you're seeing fewer of those tiny steps. Motion is just change, sampled fast.`,
+    question:"The same spinning cube looks smooth on one laptop but choppy on an older one. Why?",
+    options:[
+      `The older machine loads a lower-quality version of the cube's shape.`,
+      `Spinning slowly overheats the graphics card, forcing it to skip color.`,
+      `The older machine paints fewer frames a second, so you see fewer of the tiny steps.`],
+    correct:2,
+    explanation:`Smoothness comes from how many tiny steps per second you actually see, fewer frames means choppier motion. The shape doesn't downgrade itself, and choppiness is about frame rate, not overheating.`
+  },
+  hosting:{
+    name:"Static hosting",
+    source:"Bundled the finished scene into plain static files for hosting.",
+    lesson:`Once your 3D scene works on your own machine, "putting it online" can sound like it needs a big server humming away. For something like this, it usually doesn't. Your whole scene is just a bundle of plain files, a web page, some scripts, maybe a few 3D models, and static hosting simply parks those files on the internet and hands a copy to anyone who visits. There's no program running on the other end thinking, the thinking all happens in your visitor's browser. That's why this kind of hosting is often free and almost never buckles under load: handing out finished files is easy. You'll meet this the moment you want to share a link instead of screen-sharing.`,
+    question:"Your finished 3D scene runs entirely in the visitor's browser. Why can static hosting stay cheap and hard to overwhelm?",
+    options:[
+      `It just hands out finished files, with no program thinking on the server for each visitor.`,
+      `It quietly limits how many people can open the scene at the same time.`,
+      `It moves the 3D calculations onto a powerful server instead of the browser.`],
+    correct:0,
+    explanation:`Static hosting only serves ready-made files, the browser does the work, so it scales easily. It isn't capping your visitors, and it doesn't move the rendering onto the server, that's the opposite of what's happening.`
+  },
+  gltf:{
+    name:"Loading a 3D model (glTF)",
+    source:"Loaded a product model from a glTF file into the scene.",
+    lesson:`So far your objects were simple shapes you described by hand, a box, a sphere. But a real product, a shoe, a chair, a headset, is far too intricate to hand-build that way. Instead a designer models it in 3D software and exports it as a glTF file, which is basically the "JPEG of 3D": a tidy package holding the shape, its surfaces, and its colors all together. Your page just loads that file and the whole product pops into the scene, ready to light and spin. You'll run into glTF anytime you want something detailed and real rather than a primitive shape, it's how finished 3D models travel between tools and onto the web.`,
+    question:"Why does your agent load a glTF file for the product instead of building the shape by hand like it did for a cube?",
+    options:[
+      `glTF files make the whole page finish loading faster than plain shapes do.`,
+      `A real product is too detailed to hand-build, so it's modeled elsewhere and loaded as one package.`,
+      `A cube can't be given any color or material, but a glTF file can.`],
+    correct:1,
+    explanation:`glTF carries a detailed, pre-made model, shape, surfaces and color, that's impractical to type out by hand. It isn't about load speed, and plain shapes take materials and color just fine.`
+  },
+  "material-swap":{
+    name:"Swapping materials",
+    source:"Wired up buttons that swap the product's material between colors.",
+    lesson:`This is the heart of a product configurator: click "red," the sneaker turns red; click "leather," its surface goes matte and grainy. Remember that an object's shape and its surface are separate, so you can keep the exact same model and just hand it a different material. Nothing about the shape reloads, you're only swapping the skin, which is why it feels instant. That separation is the whole trick behind "choose your color / choose your finish" tools: one model, a shelf of materials, and a click that points the model at a different one. You'll recognize it any time a shopping site lets you recolor a product in real time without the image ever reloading.`,
+    question:"A configurator recolors a sneaker the instant you click, with no reload. What makes that possible?",
+    options:[
+      `A separate pre-rendered photo of each color is quietly downloaded in advance.`,
+      `The whole 3D model is rebuilt from scratch in the new color on each click.`,
+      `The shape stays put and only its material, the surface skin, is swapped out.`],
+    correct:2,
+    explanation:`Shape and surface are separate, so swapping just the material is instant. It's the live 3D model recoloring, not a stack of photos, and nothing gets rebuilt from scratch.`
+  },
+  turntable:{
+    name:"Turntable spin",
+    source:"Made the product slowly rotate on a turntable so shoppers see every side.",
+    lesson:`A flat product photo hides the back, the sole, the inside. A configurator fixes that by slowly turning the product like a museum display, so every side drifts past on its own. Under the hood this is just the animation idea again: nudge the product's rotation a tiny bit every frame, and across 60 frames a second it becomes a smooth, hypnotic spin. Often it's paired with letting you grab and turn it yourself, the gentle auto-spin is what plays while you're not touching it, quietly showing off the parts a single photo would never reveal. You'll notice it on almost every "view in 3D" button on a shopping site.`,
+    question:"Why does a product configurator slowly spin the item on its own instead of showing a single still image?",
+    options:[
+      `So every side, back, sole, inside, drifts into view that a flat photo would hide.`,
+      `So the browser has time to finish downloading the product's color.`,
+      `Because a 3D model can't be shown standing still without errors.`],
+    correct:0,
+    explanation:`The auto-spin reveals sides a single photo can't. It isn't a loading trick, and a 3D model can sit perfectly still, spinning is a choice to show it off.`
+  }
+};
+
+/* ============================================================
+   PROJECTS — tree structure (nodes) + report order.
+   ============================================================ */
+const PROJECTS = {
+  p1:{
+    id:"p1", chip:"my-3d-scene", root:"web-3d-scene",
+    reports:["threejs","camera","render-loop","geometry","material","lighting","animation","hosting"],
+    nodes:[
+      {concept_id:"web-3d-scene", concept_name:"Your 3D web scene", parent_id:null},
+      {concept_id:"toolkit", concept_name:"The 3D toolkit", parent_id:"web-3d-scene"},
+        {concept_id:"webgl", concept_name:"WebGL (talking to the GPU)", parent_id:"toolkit"},
+        {concept_id:"threejs", concept_name:"Three.js", parent_id:"toolkit"},
+        {concept_id:"canvas", concept_name:"The canvas element", parent_id:"toolkit"},
+      {concept_id:"scene-setup", concept_name:"Setting up the scene", parent_id:"web-3d-scene"},
+        {concept_id:"scene", concept_name:"The scene container", parent_id:"scene-setup"},
+        {concept_id:"camera", concept_name:"The camera", parent_id:"scene-setup"},
+        {concept_id:"renderer", concept_name:"The renderer", parent_id:"scene-setup"},
+      {concept_id:"objects", concept_name:"Putting objects in it", parent_id:"web-3d-scene"},
+        {concept_id:"mesh", concept_name:"Meshes (3D objects)", parent_id:"objects"},
+        {concept_id:"geometry", concept_name:"Geometry (the shape)", parent_id:"objects"},
+        {concept_id:"material", concept_name:"Material (the surface)", parent_id:"objects"},
+        {concept_id:"lighting", concept_name:"Lighting", parent_id:"objects"},
+      {concept_id:"motion", concept_name:"Making it move", parent_id:"web-3d-scene"},
+        {concept_id:"render-loop", concept_name:"The render loop", parent_id:"motion"},
+        {concept_id:"animation", concept_name:"Animating objects", parent_id:"motion"},
+        {concept_id:"orbit-controls", concept_name:"Mouse controls (OrbitControls)", parent_id:"motion"},
+      {concept_id:"shipping", concept_name:"Getting it online", parent_id:"web-3d-scene"},
+        {concept_id:"hosting", concept_name:"Static hosting", parent_id:"shipping"}
+    ]
+  },
+  p2:{
+    id:"p2", chip:"product-configurator", root:"product-configurator",
+    reports:["gltf","material-swap","turntable","camera"],
+    nodes:[
+      {concept_id:"product-configurator", concept_name:"3D product configurator", parent_id:null},
+      {concept_id:"toolkit", concept_name:"The 3D toolkit", parent_id:"product-configurator"},
+        {concept_id:"threejs", concept_name:"Three.js", parent_id:"toolkit"},
+        {concept_id:"webgl", concept_name:"WebGL (talking to the GPU)", parent_id:"toolkit"},
+      {concept_id:"scene-setup", concept_name:"Scene & view", parent_id:"product-configurator"},
+        {concept_id:"camera", concept_name:"The camera", parent_id:"scene-setup"},
+        {concept_id:"lighting", concept_name:"Lighting", parent_id:"scene-setup"},
+        {concept_id:"renderer", concept_name:"The renderer", parent_id:"scene-setup"},
+      {concept_id:"product", concept_name:"The product", parent_id:"product-configurator"},
+        {concept_id:"gltf", concept_name:"Loading a 3D model (glTF)", parent_id:"product"},
+        {concept_id:"material", concept_name:"Material (the surface)", parent_id:"product"},
+        {concept_id:"material-swap", concept_name:"Swapping materials", parent_id:"product"},
+      {concept_id:"interaction", concept_name:"Interaction", parent_id:"product-configurator"},
+        {concept_id:"render-loop", concept_name:"The render loop", parent_id:"interaction"},
+        {concept_id:"turntable", concept_name:"Turntable spin", parent_id:"interaction"},
+        {concept_id:"orbit-controls", concept_name:"Mouse controls (OrbitControls)", parent_id:"interaction"},
+      {concept_id:"shipping", concept_name:"Getting it online", parent_id:"product-configurator"},
+        {concept_id:"hosting", concept_name:"Static hosting", parent_id:"shipping"}
+    ]
+  }
+};
+const PROJECT_LABEL = {p1:"my-3d-scene", p2:"product-configurator"};
+
+/* ============================================================
+   STATE — a single object drives every render.
+   profile: user-level mastery (persists across project switch).
+   Tree lighting reads ONLY from profile + carried; the feed reads
+   ONLY from active/queue/history. They never write each other.
+   ============================================================ */
+const state = {
+  projectId:"p1",
+  profile:{},          // {concept_id:{strength:0-2, masteredIn:pid}}
+  carried:new Set(),   // concepts shown gold in the current project
+  treeShown:false,
+  cursors:{p1:0, p2:0},
+  active:null,         // current card instance (or skip stamp)
+  queue:[],            // pending cards (reports arrived faster than answers)
+  reviewQueue:[],      // [{conceptId, dueAt}]
+  history:[],          // answered cards, newest first (collapsed rows)
+  cardsShown:0,
+  banner:null,
+  auto:false
+};
+let cardSeq = 0;
+let autoIdx = 0, autoTimer = null;
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+function proj(){ return PROJECTS[state.projectId]; }
+function childrenOf(p, id){ return p.nodes.filter(n=>n.parent_id===id); }
+function isLeaf(p, id){ return childrenOf(p,id).length===0; }
+function leafIds(p){ return p.nodes.filter(n=>isLeaf(p,n.concept_id)).map(n=>n.concept_id); }
+function strengthOf(id){ return state.profile[id] ? state.profile[id].strength : 0; }
+
+function nodeState(id){
+  if(state.carried.has(id)) return "carried";
+  const s = strengthOf(id);
+  if(s>=2) return "mastered";
+  if(s===1) return "learning";
+  return "locked";
+}
+
+/* ============================================================
+   TREE — DFS layout + absolute DOM nodes + SVG bezier edges.
+   ============================================================ */
+function layoutTree(p){
+  const COLW=150, ROWH=52, NODEH=40;
+  const byId={};
+  p.nodes.forEach(n=> byId[n.concept_id]={...n});
+  let leafY=0, maxDepth=0;
+  (function layout(node, depth){
+    node.x = depth*COLW;
+    maxDepth = Math.max(maxDepth, depth);
+    const kids = childrenOf(p, node.concept_id).map(k=>byId[k.concept_id]);
+    if(!kids.length){ node.y = (leafY++)*ROWH; node.leaf=true; }
+    else { node.leaf=false; kids.forEach(k=>layout(k, depth+1));
+           node.y = (kids[0].y + kids[kids.length-1].y)/2; }
+  })(byId[p.root], 0);
+  const width=(maxDepth+1)*COLW + 20;
+  const height=leafY*ROWH + 20;
+  return {byId, list:Object.values(byId), width, height, NODEH, COLW};
+}
+
+function renderTree(){
+  const p = proj();
+  const empty = $("treeEmpty"), canvas = $("treeCanvas");
+  if(!state.treeShown){ empty.hidden=false; canvas.hidden=true; return; }
+  empty.hidden=true; canvas.hidden=false;
+
+  const L = layoutTree(p);
+  const NODEW=134, halfH=L.NODEH/2;
+  canvas.style.width = (L.width+NODEW) + "px";
+  canvas.style.height = L.height + "px";
+
+  // edges
+  const edges = $("treeEdges");
+  edges.setAttribute("width", L.width+NODEW);
+  edges.setAttribute("height", L.height);
+  let paths="";
+  L.list.forEach(n=>{
+    if(!n.parent_id) return;
+    const par = L.byId[n.parent_id];
+    const px = par.x + (par.parent_id===null?130:120), py = par.y + halfH;
+    const cx = n.x, cy = n.y + halfH;
+    const lit = (nodeState(n.concept_id)!=="locked");
+    const col = lit ? "var(--accent)" : "var(--border)";
+    paths += `<path d="M ${px} ${py} C ${px+40} ${py}, ${cx-40} ${cy}, ${cx} ${cy}" fill="none" stroke="${col}" stroke-width="1.5"/>`;
+  });
+  edges.innerHTML = paths;
+
+  // nodes (remove old .node, keep the svg)
+  [...canvas.querySelectorAll(".node")].forEach(el=>el.remove());
+  L.list.forEach(n=>{
+    const el = document.createElement("div");
+    const leaf = n.leaf;
+    const st = leaf ? nodeState(n.concept_id) : null;
+    let cls="node";
+    if(n.parent_id===null) cls+=" n-root";
+    else if(!leaf) cls+=" n-branch";
+    else cls+=" n-"+st;
+    el.className = cls;
+    el.dataset.id = n.concept_id;
+    el.style.left = n.x+"px";
+    el.style.top = n.y+"px";
+    el.style.setProperty("--d", (n.x/L.COLW*70)+"ms");
+    let ring="";
+    if(leaf){
+      const s = st==="carried" ? 3 : strengthOf(n.concept_id);
+      ring = `<span class="ring" style="--s:${s}"></span>`;
+    }
+    const link = st==="carried" ? `<span class="link">🔗</span>` : "";
+    el.innerHTML = ring + `<span class="nlabel">${n.concept_name}</span>` + link;
+    canvas.appendChild(el);
+  });
+}
+
+function materializeTree(){
+  state.treeShown = true;
+  renderTree();
+  const canvas = $("treeCanvas");
+  canvas.classList.add("grow-start");
+  // force reflow, then release -> transition to normal opacity/position
+  void canvas.offsetWidth;
+  requestAnimationFrame(()=> canvas.classList.remove("grow-start"));
+}
+
+function pulseNode(id){
+  const el = document.querySelector(`.node[data-id="${id}"]`);
+  if(!el) return;
+  el.classList.remove("just-lit"); void el.offsetWidth;
+  el.classList.add("just-lit");
+  el.scrollIntoView({behavior:"smooth", block:"center"});
+  setTimeout(()=> el.classList.remove("just-lit"), 650);
+}
+
+/* ============================================================
+   TOPBAR
+   ============================================================ */
+function renderTopbar(){
+  const p = proj();
+  $("projName").textContent = PROJECT_LABEL[state.projectId];
+  const leaves = leafIds(p);
+  const mastered = leaves.filter(id=>strengthOf(id)>=2).length;
+  $("mCount").textContent = mastered;
+  $("mTotal").textContent = leaves.length;
+}
+
+/* ============================================================
+   FEED — banner + queue badge + active card + collapsed history
+   ============================================================ */
+function optTag(i){ return ["A","B","C"][i]; }
+
+function activeCardHtml(c){
+  if(c.isSkip){
+    return `<div class="card skip enter">
+      <div class="skip-stamp">
+        <div class="skip-check">✓</div>
+        <div class="skip-body">
+          <div class="skip-title">Already mastered, skipped ✓</div>
+          <div class="skip-sub">You learned <b>${c.name}</b> in your last project, so Osmosis won't quiz you on it again.</div>
+          <div class="skip-stamped">Carried over · mastery follows you</div>
+        </div>
+      </div>
+    </div>`;
+  }
+  const answered = c.answered;
+  const kickCls = c.review ? "kicker review" : "kicker";
+  const kickTxt = c.review ? "Review · Round 2" : "New concept";
+  const whyNow = c.review ? "Let's try this one again." : "Your agent just used this.";
+  let opts="";
+  c.options.forEach((o,i)=>{
+    let cls="opt";
+    if(answered){
+      cls+=" disabled";
+      if(i===c.correct) cls+=" correct" + (i!==c.chosen?" answer-tag":"");
+      else if(i===c.chosen) cls+=" wrong";
+      else cls+=" dim";
+    }
+    if(answered && i===c.chosen) cls+=" chosen";
+    opts += `<button class="${cls}" data-opt="${i}"${answered?" disabled":""}><span class="opttag">${optTag(i)}</span>${o}</button>`;
+  });
+  let reveal="";
+  if(answered){
+    const ok=c.isRight;
+    reveal = `<div class="reveal open"><div class="reveal-inner">
+      <span class="result-chip ${ok?"ok":"no"}">${ok?"Correct  +1":"Not quite"}</span>
+      <div class="why"><span class="why-label">Why</span>${c.explanation}</div>
+      <div class="microcopy ${ok?"ok":""}">${ok?("Nice. "+c.name+" is lighting up your map."):"No worries. We'll bring this one back in a bit."}</div>
+      ${(!ok)?"":""}
+    </div></div>`;
+  }
+  const willReturn = (answered && !c.isRight) ? `<span class="will-return">Will return</span>` : "";
+  return `<div class="card enter" data-card="${c.id}">
+    ${willReturn}
+    <div class="card-head">
+      <span class="${kickCls}">${kickTxt}</span>
+      <span class="cname">${c.name}</span>
+      <span class="cid">${c.concept_id}</span>
+    </div>
+    ${c.review ? `<div class="review-note">↻ ${whyNow}</div>` : ""}
+    <div class="source-row">
+      <div class="slabel">🛰️ From what your AI just did:</div>
+      <div class="stext">"${c.source}"</div>
+    </div>
+    <div class="lesson">${c.lesson}</div>
+    <div class="question">${c.question}</div>
+    <div class="opts">${opts}</div>
+    ${reveal}
+  </div>`;
+}
+
+function collapsedRowHtml(c){
+  if(c.isSkip){
+    return `<div class="collapsed-row ok"><span class="mark">✓</span> ${c.name} · already mastered <span class="tail">skipped</span></div>`;
+  }
+  if(c.isRight){
+    return `<div class="collapsed-row ok"><span class="mark">✓</span> ${c.name} <span class="tail">mastered</span></div>`;
+  }
+  return `<div class="collapsed-row no"><span class="mark">✗</span> ${c.name} <span class="tail">· returning</span></div>`;
+}
+
+function renderFeed(){
+  const inner = $("feedInner");
+  let html="";
+
+  if(state.banner){
+    html += `<div class="carry-banner">✨ ${state.banner}<span class="x" data-banner-x="1">×</span></div>`;
+  }
+  if(state.queue.length){
+    html += `<div class="queue-badge">${state.queue.length} more waiting</div>`;
+  }
+
+  if(state.active){
+    html += activeCardHtml(state.active);
+  } else if(state.history.length || state.treeShown){
+    const p=proj(); const leaves=leafIds(p);
+    const allMastered = leaves.every(id=>strengthOf(id)>=2);
+    html += allMastered
+      ? `<div class="caught-up">You've soaked up everything this project touched. Impressive.<br>If your agent reaches for something new, you'll see it here.</div>`
+      : `<div class="caught-up">You're all caught up. Back to your agent — new tech will show up here.</div>`;
+  }
+
+  // collapsed history (newest first, already ordered)
+  state.history.forEach(c=> html += collapsedRowHtml(c));
+
+  // full empty state — only before the tree has ever been lit
+  if(!state.active && !state.history.length && !state.banner && !state.treeShown){
+    html = emptyStateHtml();
+  }
+
+  inner.innerHTML = html;
+}
+
+function emptyStateHtml(){
+  return `<div class="empty-state">
+    <h1>Osmosis is listening.</h1>
+    <p>Start building with your agent. The moment it uses a new piece of tech, a lesson lands right here.</p>
+    <div class="steps">
+      <div class="step"><span class="num">1</span> Ask your agent to build something.</div>
+      <div class="step"><span class="num">2</span> It reports what it just used.</div>
+      <div class="step"><span class="num">3</span> You learn while it keeps working.</div>
+    </div>
+    <div class="breathe"><span class="dots"><i></i><i></i><i></i></span> Waiting for your agent's first move…</div>
+  </div>`;
+}
+
+/* ============================================================
+   TOAST — "Codex reported: ..." (demo-visibility trace)
+   ============================================================ */
+function showToast(source){
+  const wrap = $("toastWrap");
+  const t = document.createElement("div");
+  t.className="toast";
+  t.innerHTML = `<span class="toast-icon">🛰️</span><span><b>Codex reported:</b> <span class="rep">"${source}"</span></span>`;
+  wrap.innerHTML="";
+  wrap.appendChild(t);
+  requestAnimationFrame(()=> t.classList.add("show"));
+  setTimeout(()=>{ t.classList.remove("show"); setTimeout(()=>{ if(t.parentNode) t.remove(); },300); }, 2800);
+}
+
+/* ============================================================
+   CARD BUILDING
+   ============================================================ */
+function buildCard(conceptId, review){
+  const d = CARDS[conceptId];
+  const p = proj();
+  const node = p.nodes.find(n=>n.concept_id===conceptId);
+  const name = (node && node.concept_name) || (d && d.name) || conceptId;
+  // already mastered -> skip stamp
+  if(strengthOf(conceptId)>=2){
+    return {id:"c"+(++cardSeq), isSkip:true, concept_id:conceptId, name,
+            source:(d?d.source:"") , prevProject:"your last project"};
+  }
+  return {
+    id:"c"+(++cardSeq), isSkip:false, review:!!review,
+    concept_id:conceptId, name,
+    source:d.source, lesson:d.lesson, question:d.question,
+    options:d.options.slice(), correct:d.correct, explanation:d.explanation,
+    answered:false, chosen:null
+  };
+}
+
+/* ============================================================
+   STATE MACHINE — report / queue / answer / advance
+   ============================================================ */
+function nextReportConcept(){
+  const p = proj();
+  const i = state.cursors[state.projectId];
+  if(i >= p.reports.length) return null;
+  state.cursors[state.projectId] = i+1;
+  return p.reports[i];
+}
+
+function drainReviews(force){
+  for(let i=state.reviewQueue.length-1;i>=0;i--){
+    const r = state.reviewQueue[i];
+    if(force || r.dueAt <= state.cardsShown){
+      state.queue.unshift(buildCard(r.conceptId, true));
+      state.reviewQueue.splice(i,1);
+    }
+  }
+}
+
+function pumpQueue(){
+  if(state.active) return;
+  drainReviews(false);
+  if(state.queue.length){
+    state.active = state.queue.shift();
+    if(!state.active.isSkip) state.cardsShown++;
+  }
+}
+
+function collapseActive(){
+  if(state.active){ state.history.unshift(state.active); state.active=null; }
+}
+
+function fireReport(){
+  const conceptId = nextReportConcept();
+  if(!conceptId){
+    // project's reports are exhausted — flush any pending Round 2 reviews so wrong
+    // answers on the final cards still come back instead of stranding
+    if(state.reviewQueue.length){
+      showToast("(no more steps — reviewing what you missed)");
+      if(state.active && (state.active.answered || state.active.isSkip)) collapseActive();
+      drainReviews(true); pumpQueue(); renderAll();
+    } else {
+      showToast("(no more steps in this demo project)");
+    }
+    return;
+  }
+  const d = CARDS[conceptId];
+  showToast(d ? d.source : conceptId);
+
+  if(!state.treeShown) materializeTree();
+
+  const card = buildCard(conceptId);
+  // if the current card is done (answered or a skip stamp), collapse to make room
+  if(state.active && (state.active.answered || state.active.isSkip)) collapseActive();
+  state.queue.push(card);
+  pumpQueue();
+  renderAll();
+}
+
+function answer(idx){
+  const c = state.active;
+  if(!c || c.isSkip || c.answered) return;
+  c.answered = true;
+  c.chosen = idx;
+  c.isRight = (idx === c.correct);
+  const id = c.concept_id;
+  if(!state.profile[id]) state.profile[id] = {strength:0, masteredIn:null};
+  if(c.isRight){
+    state.profile[id].strength = 2;
+    state.profile[id].masteredIn = state.projectId;
+    renderTopbar();
+    renderTree();
+    pulseNode(id);
+  } else {
+    state.profile[id].strength = 1;
+    state.reviewQueue.push({conceptId:id, dueAt: state.cardsShown + 2});
+    renderTree();
+  }
+  renderFeed();
+  // manual mode: if reports are waiting, glide to the next after a beat
+  if(!state.auto && state.queue.length){
+    setTimeout(()=>{ if(state.active && state.active.answered){ advance(); } }, 1200);
+  }
+}
+
+function advance(){
+  if(state.active && (state.active.answered || state.active.isSkip)) collapseActive();
+  pumpQueue();
+  renderAll();
+}
+
+/* ============================================================
+   PROJECT SWITCH — carried-over gold + banner + skip stamp
+   ============================================================ */
+function loadProject(pid){
+  state.projectId = pid;
+  const p = PROJECTS[pid];
+  // carried = concepts present in this tree, mastered in a DIFFERENT project
+  state.carried = new Set(
+    leafIds(p).filter(id=> strengthOf(id)>=2 && state.profile[id] && state.profile[id].masteredIn!==pid)
+  );
+  state.active=null; state.queue=[]; state.reviewQueue=[]; state.history=[]; state.banner=null;
+
+  if(pid==="p2"){
+    materializeTree();
+    if(state.carried.size>0){
+      state.banner = `Welcome back. ${state.carried.size} concepts carried over from your last project — already mastered.`;
+      // one-time gold pulse on carried nodes
+      setTimeout(()=> state.carried.forEach(id=>pulseNode(id)), 250);
+      // pop a skip stamp for a representative carried concept
+      const rep = state.carried.has("threejs") ? "threejs" : [...state.carried][0];
+      state.active = buildCard(rep); // buildCard returns a skip stamp since strength>=2
+    }
+  } else {
+    // back to p1: keep whatever tree state exists
+    if(leafIds(p).some(id=>strengthOf(id)>0)) { state.treeShown=true; renderTree(); }
+    else { state.treeShown=false; }
+  }
+  renderAll();
+}
+
+function toggleProject(){
+  loadProject(state.projectId==="p1" ? "p2" : "p1");
+  $("btnSwitch").textContent = state.projectId==="p1" ? "⇄ Switch to Project 2" : "⇄ Switch to Project 1";
+}
+
+/* ============================================================
+   RENDER ALL
+   ============================================================ */
+function renderAll(){ renderTopbar(); renderTree(); renderFeed(); }
+
+/* ============================================================
+   AUTO-PLAY — scripted walk of the whole loop (incl. one wrong
+   answer + Round 2, a queue burst, and the project switch).
+   ============================================================ */
+const AUTO = [
+  ["report",1600],["answer",1900],                 // threejs
+  ["report",1500],["answer",1900],                 // camera
+  ["report",1500],["answer",1900],                 // render-loop
+  ["report",900],                                  // geometry (becomes active)
+  ["report",1700],                                 // material -> QUEUE burst ("1 more waiting")
+  ["answer",1500],                                 // answer geometry correct
+  ["advance",1600],                                // material slides in
+  ["answerWrong",2400],                            // material WRONG -> "we'll bring this back"
+  ["report",1500],["answer",1900],                 // lighting
+  ["report",1500],["answer",1900],                 // animation
+  ["drainReview",600],["answer",2100],             // material Round 2 -> correct -> mastered pulse
+  ["report",1500],["answer",1900],                 // hosting
+  ["switch",3000],                                 // -> Project 2: banner + gold carried + skip stamp
+  ["advance",1900],                                // dismiss skip stamp
+  ["report",1500],["answer",1900],                 // gltf
+  ["report",1500],["answer",1900],                 // material-swap
+  ["report",1500],["answer",1900],                 // turntable
+  ["report",1500],["advance",1400],                // camera -> already mastered -> skip stamp -> dismiss
+  ["stop",0]
+];
+
+function execStep(kind){
+  switch(kind){
+    case "report": fireReport(); break;
+    case "answer": if(state.active && !state.active.isSkip && !state.active.answered) answer(state.active.correct); break;
+    case "answerWrong": if(state.active && !state.active.isSkip && !state.active.answered) answer((state.active.correct+1)%3); break;
+    case "advance": advance(); break;
+    case "drainReview": collapseActive(); drainReviews(true); pumpQueue(); renderAll(); break;
+    case "switch": loadProject("p2"); $("btnSwitch").textContent="⇄ Switch to Project 1"; break;
+    case "stop": stopAuto(); break;
+  }
+}
+
+function runAuto(){
+  if(!state.auto) return;
+  if(autoIdx >= AUTO.length){ stopAuto(); return; }
+  const [kind, delay] = AUTO[autoIdx++];
+  execStep(kind);
+  autoTimer = setTimeout(runAuto, delay||1600);
+}
+function startAuto(){
+  if(state.auto) return;
+  state.auto=true; autoIdx=0;
+  $("btnAuto").textContent="⏸ Pause"; $("btnAuto").classList.add("active");
+  runAuto();
+}
+function stopAuto(){
+  state.auto=false;
+  if(autoTimer){ clearTimeout(autoTimer); autoTimer=null; }
+  $("btnAuto").textContent="⏵ Auto-play"; $("btnAuto").classList.remove("active");
+}
+
+/* ============================================================
+   RESET
+   ============================================================ */
+function resetAll(){
+  stopAuto();
+  state.projectId="p1"; state.profile={}; state.carried=new Set();
+  state.treeShown=false; state.cursors={p1:0,p2:0};
+  state.active=null; state.queue=[]; state.reviewQueue=[]; state.history=[];
+  state.cardsShown=0; state.banner=null;
+  $("btnSwitch").textContent="⇄ Switch to Project 2";
+  renderAll();
+}
+
+/* ============================================================
+   WIRING
+   ============================================================ */
+$("btnNext").addEventListener("click", ()=>{ stopAuto(); fireReport(); });
+$("btnAuto").addEventListener("click", ()=>{ state.auto ? stopAuto() : startAuto(); });
+$("btnSwitch").addEventListener("click", ()=>{ stopAuto(); toggleProject(); });
+$("btnReset").addEventListener("click", resetAll);
+
+$("feedInner").addEventListener("click", (e)=>{
+  const opt = e.target.closest(".opt[data-opt]");
+  if(opt && state.active && !state.active.answered){ answer(parseInt(opt.dataset.opt,10)); return; }
+  if(e.target.dataset.bannerX){ state.banner=null; renderFeed(); return; }
+});
+
+// Hardcore locked switch -> preview modal
+$("hcBtn").addEventListener("click", ()=> $("hcModal").hidden=false);
+$("hcClose").addEventListener("click", ()=> $("hcModal").hidden=true);
+$("hcModal").addEventListener("click", (e)=>{ if(e.target.id==="hcModal") $("hcModal").hidden=true; });
+
+// initial render (empty waiting state)
+renderAll();
+</script>
+</body>
+</html>
