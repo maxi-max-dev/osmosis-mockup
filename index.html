@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Osmosis — interface prototype</title>
+<title>Osmosis — interface prototype (dual-window)</title>
 <style>
 :root{
   /* surfaces */
   --bg:#0B0E14;
+  --desk:#06080D;      /* desktop: one notch darker than --bg */
   --panel:#111621;
   --card:#151C29;
   --card-2:#1B2434;
@@ -20,6 +21,7 @@
   --text-3:#5D6779;
   /* brand & status */
   --accent:#5B8DFF;   --accent-weak:rgba(91,141,255,.14);
+  --accent-lite:#A9C4FF;
   --success:#33D69F;  --success-weak:rgba(51,214,159,.14);
   --danger:#F26D6D;   --danger-weak:rgba(242,109,109,.14);
   --warn:#F5B451;
@@ -36,21 +38,105 @@
 }
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden}
+body{margin:0;background:var(--desk);color:var(--text);font-family:var(--font);overflow:hidden}
 
-/* ---------- topbar ---------- */
-.topbar{height:56px;display:flex;align-items:center;gap:16px;padding:0 20px;
-  position:sticky;top:0;z-index:20;border-bottom:1px solid var(--border);background:var(--panel)}
-.brand{font-size:16px;font-weight:600;letter-spacing:.2px}
+/* ============================================================
+   DESKTOP + WINDOWS
+   ============================================================ */
+.desktop{
+  height:100vh; display:flex; gap:22px; padding:22px;
+  background:
+    radial-gradient(1100px 560px at 22% -12%, rgba(91,141,255,.07), transparent 60%),
+    radial-gradient(900px 520px at 108% 120%, rgba(51,214,159,.05), transparent 55%),
+    var(--desk);
+}
+.win{
+  background:var(--bg); border:1px solid var(--border); border-radius:14px;
+  box-shadow:0 26px 64px rgba(0,0,0,.55), 0 2px 0 rgba(255,255,255,.02) inset;
+  display:flex; flex-direction:column; overflow:hidden; min-height:0;
+}
+.term-win{ flex:0 0 38%; min-width:420px; }
+.osm-win{ flex:1 1 62%; min-width:0; position:relative; }
+
+.win-titlebar{
+  height:38px; flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:0 14px;
+  background:var(--panel); border-bottom:1px solid var(--border);
+}
+.traffic{ display:flex; gap:8px; flex:0 0 auto; }
+.traffic i{ width:12px; height:12px; border-radius:50%; display:block; }
+.traffic .r{ background:#FF5F57 } .traffic .y{ background:#FEBC2E } .traffic .g{ background:#28C840 }
+.win-title{ font:12px/1 var(--font); color:var(--text-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.term-win .win-title{ font-family:var(--mono); }
+.url-bar{
+  flex:1 1 auto; max-width:440px; display:flex; align-items:center; gap:8px;
+  background:var(--card); border:1px solid var(--border); border-radius:8px;
+  padding:4px 10px; font:12px/1.2 var(--mono); color:var(--text-2);
+}
+.url-bar .lk{ font-size:10px; color:var(--text-3) }
+
+/* ============================================================
+   TERMINAL WINDOW
+   ============================================================ */
+.term-body{
+  flex:1 1 auto; overflow-y:auto; padding:14px 16px;
+  font:12.5px/1.7 var(--mono); color:var(--text-2);
+  background:linear-gradient(180deg,#080B11,#0A0E15);
+}
+.tline{ white-space:pre-wrap; word-break:break-word; }
+.t-boot{ color:var(--text-3) }
+.t-boot .t-ok{ color:var(--success) }
+.t-dim{ color:var(--text-3) }
+.t-user{ color:var(--text); margin:10px 0 4px; }
+.t-user .t-prompt{ color:var(--accent); font-weight:700; margin-right:6px }
+.t-step{ color:var(--accent) }
+.t-done{ color:var(--success) }
+.t-cmd{ color:var(--text-3) }
+.t-report{
+  color:var(--accent); background:var(--accent-weak);
+  border-left:2px solid var(--accent); padding:4px 8px; border-radius:6px;
+  margin:6px 0 2px;
+}
+.t-report .t-arg{ color:var(--accent-lite) }
+.t-ack{ color:var(--text-3); font-style:italic; margin-bottom:8px }
+.t-done-final{ color:var(--success); font-weight:700; margin-top:12px }
+.t-info{ color:var(--text-3); font-style:italic; margin-top:8px }
+
+.term-input{ flex:0 0 auto; border-top:1px solid var(--border); background:var(--panel); padding:10px 12px; }
+.term-chips{ display:flex; flex-wrap:wrap; gap:8px; }
+.term-chips:not(:empty){ margin-bottom:9px; }
+.term-chip{
+  font:12px/1.3 var(--font); color:var(--accent); background:var(--accent-weak);
+  border:1px solid rgba(91,141,255,.35); border-radius:var(--r-pill);
+  padding:6px 13px; cursor:pointer; text-align:left; max-width:100%;
+}
+.term-chip:hover{ border-color:var(--accent); }
+.term-prompt-row{
+  display:flex; align-items:center; gap:8px;
+  background:var(--card); border:1px solid var(--border); border-radius:10px; padding:8px 12px;
+}
+.term-prompt-row .caret{ color:var(--accent); font-family:var(--mono); font-weight:700; flex:0 0 auto }
+#termInput{
+  flex:1 1 auto; background:transparent; border:0; outline:0; color:var(--text);
+  font:13px var(--mono); min-width:0;
+}
+#termInput::placeholder{ color:var(--text-3) }
+#termInput.is-busy{ opacity:.5 }
+
+/* ============================================================
+   OSMOSIS WINDOW — topbar
+   ============================================================ */
+.topbar{height:56px;flex:0 0 auto;display:flex;align-items:center;gap:14px;padding:0 18px;
+  z-index:20;border-bottom:1px solid var(--border);background:var(--panel)}
+.brand{font-size:15px;font-weight:600;letter-spacing:.2px}
 .brand .dot{color:var(--accent)}
 .project-chip{font-size:12px;color:var(--text-3);background:var(--card-2);
   border:1px solid var(--border);padding:4px 10px;border-radius:var(--r-pill)}
 .project-chip b{color:var(--text-2);font-weight:600}
 .project-chip span{color:var(--text-2);font-family:var(--mono)}
-.topbar-right{margin-left:auto;display:flex;align-items:center;gap:16px}
-.mastery-count{font-size:13px;color:var(--text-2)}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:14px}
+.mastery-count{font-size:13px;color:var(--text-2);white-space:nowrap}
 .mastery-count b{color:var(--success);font-size:14px}
-.hardcore-switch{display:inline-flex;align-items:center;gap:8px;font-size:13px;
+.hardcore-switch{display:inline-flex;align-items:center;gap:8px;font-size:13px;white-space:nowrap;
   color:var(--text-2);background:var(--card-2);border:1px solid var(--border);
   padding:5px 10px 5px 12px;border-radius:var(--r-pill);font-family:var(--font)}
 .hardcore-switch .hc-knob{width:30px;height:18px;border-radius:var(--r-pill);
@@ -60,28 +146,28 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);ove
 .hardcore-switch.is-locked{opacity:.55;cursor:pointer}
 .hardcore-switch .hc-lock{font-size:12px}
 
-/* ---------- main layout ---------- */
-.main{display:flex;height:calc(100vh - 56px)}
-.skillmap{flex:0 0 40%;min-width:340px;max-width:480px;background:var(--panel);
+/* ---------- main layout (inside osmosis window) ---------- */
+.main{display:flex;flex:1 1 auto;min-height:0}
+.skillmap{flex:0 0 344px;min-width:280px;max-width:380px;background:var(--panel);
   border-right:1px solid var(--border);display:flex;flex-direction:column}
 .skillmap-head{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-3);
-  padding:14px 20px 8px}
-.tree-scroll{flex:1;overflow:auto;padding:8px 16px 24px;position:relative}
+  padding:12px 16px 6px}
+.tree-scroll{flex:1;overflow:auto;padding:6px 6px 20px;position:relative}
 .tree-canvas{position:relative;transition:opacity .5s ease}
 .tree-edges{position:absolute;top:0;left:0;pointer-events:none;overflow:visible}
 
 /* tree nodes */
-.node{position:absolute;width:134px;min-height:40px;padding:6px 10px;border-radius:12px;
-  display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);
+.node{position:absolute;width:100px;min-height:34px;padding:5px 8px;border-radius:11px;
+  display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--border);
   transition:opacity .45s ease var(--d,0ms), transform .45s ease var(--d,0ms),
     box-shadow .3s ease, border-color .3s ease, background .3s ease}
-.node .ring{flex:0 0 auto;width:20px;height:20px;border-radius:50%;
+.node .ring{flex:0 0 auto;width:18px;height:18px;border-radius:50%;
   background:conic-gradient(var(--lit,var(--accent)) calc(var(--s,0)/3 * 360deg), var(--track) 0);
   --lit:var(--accent)}
 .node .ring::after{content:"";position:absolute}
-.node .nlabel{font:600 12px/1.2 var(--font);color:var(--text);
+.node .nlabel{font:600 11px/1.2 var(--font);color:var(--text);
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.node .link{font-size:11px;margin-left:auto}
+.node .link{font-size:10px;margin-left:auto}
 /* node states */
 .node.n-locked{opacity:.55}
 .node.n-locked .nlabel{color:var(--text-3)}
@@ -94,9 +180,9 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);ove
 .node.n-carried .ring{--lit:var(--gold)}
 .node.n-carried .nlabel{color:#F6D98A}
 /* branch / root nodes (no card, structural) */
-.node.n-branch{width:120px;background:transparent;border:1px dashed var(--border);opacity:.9}
+.node.n-branch{width:94px;background:transparent;border:1px dashed var(--border);opacity:.9}
 .node.n-branch .nlabel{color:var(--text-2);font-weight:600}
-.node.n-root{width:130px;background:var(--card-2);border-color:var(--border)}
+.node.n-root{width:98px;background:var(--card-2);border-color:var(--border)}
 .node.n-root .nlabel{color:var(--text);font-weight:700}
 
 /* tree materialize (one-time grow-in) */
@@ -105,8 +191,8 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);ove
 
 /* tree empty hint */
 .tree-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:16px;height:100%;text-align:center;color:var(--text-3);padding:24px}
-.tree-empty p{max-width:220px;font-size:13px;line-height:1.6;margin:0}
+  gap:14px;height:100%;text-align:center;color:var(--text-3);padding:20px}
+.tree-empty p{max-width:200px;font-size:12px;line-height:1.6;margin:0}
 .tree-empty svg{opacity:.35}
 
 /* node pulse (allowed animation #2) */
@@ -115,12 +201,12 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);ove
 
 /* ---------- feed ---------- */
 .feed{flex:1;overflow-y:auto;position:relative}
-.feed-inner{max-width:640px;margin:0 auto;padding:24px 24px 150px;display:flex;flex-direction:column;gap:16px}
+.feed-inner{max-width:640px;margin:0 auto;padding:22px 22px 150px;display:flex;flex-direction:column;gap:16px}
 
-/* toast (demo-visibility: "Codex reported") */
-.toast-wrap{position:fixed;top:70px;left:0;right:0;display:flex;justify-content:center;
+/* toast (demo-visibility: "Codex reported") — anchored inside the osmosis window */
+.toast-wrap{position:absolute;top:104px;left:0;right:0;display:flex;justify-content:center;
   pointer-events:none;z-index:30}
-.toast{max-width:560px;margin:0 16px;background:var(--card-2);border:1px solid var(--border);
+.toast{max-width:520px;margin:0 16px;background:var(--card-2);border:1px solid var(--border);
   border-left:3px solid var(--accent);border-radius:12px;padding:10px 14px;box-shadow:var(--shadow);
   font-size:13px;color:var(--text-2);display:flex;gap:10px;align-items:flex-start;
   opacity:0;transform:translateY(-10px);transition:opacity .25s ease,transform .25s ease}
@@ -142,7 +228,7 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);ove
 
 /* ---------- card ---------- */
 .card{background:var(--card);border:1px solid var(--border);border-radius:var(--r-card);
-  padding:20px;box-shadow:var(--shadow)}
+  padding:20px;box-shadow:var(--shadow);position:relative}
 @keyframes cardIn{from{opacity:0;transform:translateY(-12px) scale(.98)}to{opacity:1;transform:none}}
 .card.enter{animation:cardIn .26s ease-out}
 .card-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
@@ -194,7 +280,6 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);ove
 .microcopy.ok{color:var(--success)}
 .will-return{position:absolute;top:16px;right:16px;font-size:11px;color:var(--warn);
   background:rgba(245,180,81,.12);border:1px solid rgba(245,180,81,.35);padding:2px 8px;border-radius:var(--r-pill)}
-.card{position:relative}
 .next-ready{margin-top:14px;display:inline-flex;align-items:center;gap:6px;font-size:13px;
   color:var(--accent);background:var(--accent-weak);border:1px solid rgba(91,141,255,.3);
   padding:8px 14px;border-radius:var(--r-ctl);cursor:pointer}
@@ -220,7 +305,7 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);ove
 .collapsed-row .tail{margin-left:auto;font-size:11px;color:var(--text-3)}
 
 /* empty / caught-up states */
-.empty-state{max-width:520px;margin:8vh auto 0;text-align:center;padding:24px}
+.empty-state{max-width:520px;margin:6vh auto 0;text-align:center;padding:24px}
 .empty-state h1{font-size:22px;font-weight:600;margin:0 0 14px}
 .empty-state p{color:var(--text-2);font-size:15px;line-height:1.6;margin:0 auto 20px;max-width:420px}
 .steps{display:flex;flex-direction:column;gap:10px;max-width:360px;margin:0 auto 24px;text-align:left}
@@ -237,17 +322,17 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);ove
   border-radius:12px;background:rgba(255,255,255,.01)}
 
 /* ---------- demo control bar (prototype-only) ---------- */
-.demobar{position:fixed;right:16px;bottom:16px;z-index:40;background:rgba(17,22,33,.92);
+.demobar{position:fixed;right:16px;bottom:16px;z-index:40;background:rgba(9,12,18,.94);
   border:1px solid var(--border);border-radius:14px;padding:10px 12px;box-shadow:var(--shadow);
-  backdrop-filter:blur(6px);opacity:.85;transition:opacity .2s}
+  backdrop-filter:blur(6px);opacity:.9;transition:opacity .2s}
 .demobar:hover{opacity:1}
 .demobar-title{font-size:10px;color:var(--text-3);letter-spacing:.04em;margin-bottom:8px;text-transform:uppercase}
-.demobar-btns{display:flex;gap:6px;flex-wrap:wrap;max-width:340px}
+.demobar-btns{display:flex;gap:6px;flex-wrap:wrap;max-width:300px}
 .demobar button{font:12px var(--font);color:var(--text-2);background:var(--card-2);
   border:1px solid var(--border);border-radius:8px;padding:6px 10px;cursor:pointer}
 .demobar button:hover{border-color:var(--accent);color:var(--text)}
 .demobar button.active{border-color:var(--accent);color:var(--accent);background:var(--accent-weak)}
-.demobar .hint{font-size:10px;color:var(--text-3);margin-top:6px}
+.demobar .hint{font-size:10px;color:var(--text-3);margin-top:6px;max-width:300px;line-height:1.5}
 
 /* ---------- hardcore preview modal ---------- */
 .modal-overlay{position:fixed;inset:0;z-index:60;background:rgba(5,7,11,.72);
@@ -269,55 +354,94 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);ove
   border-radius:var(--r-ctl);color:var(--text);font:14px var(--font);cursor:pointer}
 .modal-close:hover{border-color:var(--accent)}
 [hidden]{display:none !important}
+
+/* ============================================================
+   RESPONSIVE — below 1100px, stack the two windows vertically
+   ============================================================ */
+@media (max-width:1100px){
+  body{overflow:auto}
+  .desktop{flex-direction:column;height:auto;min-height:100vh;padding:16px;gap:16px}
+  .term-win{flex:0 0 auto;min-width:0;width:100%;height:360px}
+  .osm-win{flex:0 0 auto;min-width:0;width:100%;height:min(760px,86vh)}
+}
 </style>
 </head>
 <body>
-<header class="topbar">
-  <div class="brand"><span class="dot">◐</span> Osmosis</div>
-  <div class="project-chip">project: <span id="projName">my-3d-scene</span></div>
-  <div class="topbar-right">
-    <div class="mastery-count"><b id="mCount">0</b> / <span id="mTotal">0</span> mastered</div>
-    <button class="hardcore-switch is-locked" id="hcBtn" aria-disabled="true"
-      title="Hardcore mode (coming soon): your agent won't take its next task until you answer the current card.">
-      <span class="hc-lock">🔒</span> Hardcore <span class="hc-knob"></span>
-    </button>
-  </div>
-</header>
 
-<main class="main">
-  <aside class="skillmap">
-    <div class="skillmap-head">Skill map</div>
-    <div class="tree-scroll">
-      <div class="tree-empty" id="treeEmpty">
-        <svg width="60" height="60" viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="1.5">
-          <path d="M30 54 V32 M30 32 L14 18 M30 32 L46 18 M30 40 L20 30 M30 40 L42 30"/>
-          <circle cx="14" cy="18" r="3"/><circle cx="46" cy="18" r="3"/>
-          <circle cx="20" cy="30" r="3"/><circle cx="42" cy="30" r="3"/><circle cx="30" cy="30" r="3"/>
-        </svg>
-        <p>Your skill map grows here as your agent works.</p>
-      </div>
-      <div class="tree-canvas" id="treeCanvas" hidden>
-        <svg class="tree-edges" id="treeEdges"></svg>
+<div class="desktop">
+
+  <!-- ============ TERMINAL WINDOW (Codex) ============ -->
+  <section class="win term-win">
+    <div class="win-titlebar">
+      <span class="traffic"><i class="r"></i><i class="y"></i><i class="g"></i></span>
+      <span class="win-title" id="termTitle">codex — ~/my-3d-scene</span>
+    </div>
+    <div class="term-body" id="termBody"></div>
+    <div class="term-input">
+      <div class="term-chips" id="termChips"></div>
+      <div class="term-prompt-row">
+        <span class="caret">&rsaquo;</span>
+        <input id="termInput" type="text" autocomplete="off" spellcheck="false"
+               placeholder="Tell Codex what to build…">
       </div>
     </div>
-  </aside>
-
-  <section class="feed" id="feed">
-    <div class="feed-inner" id="feedInner"></div>
   </section>
-</main>
 
-<div class="toast-wrap" id="toastWrap"></div>
+  <!-- ============ OSMOSIS WINDOW (browser @ localhost:4321) ============ -->
+  <section class="win osm-win">
+    <div class="win-titlebar">
+      <span class="traffic"><i class="r"></i><i class="y"></i><i class="g"></i></span>
+      <span class="url-bar"><span class="lk">&#128274;</span> localhost:4321</span>
+    </div>
+
+    <header class="topbar">
+      <div class="brand"><span class="dot">&#9680;</span> Osmosis</div>
+      <div class="project-chip">project: <span id="projName">my-3d-scene</span></div>
+      <div class="topbar-right">
+        <div class="mastery-count"><b id="mCount">0</b> / <span id="mTotal">0</span> mastered</div>
+        <button class="hardcore-switch is-locked" id="hcBtn" aria-disabled="true"
+          title="Hardcore mode (coming soon): your agent won't take its next task until you answer the current card.">
+          <span class="hc-lock">&#128274;</span> Hardcore <span class="hc-knob"></span>
+        </button>
+      </div>
+    </header>
+
+    <main class="main">
+      <aside class="skillmap">
+        <div class="skillmap-head">Skill map</div>
+        <div class="tree-scroll">
+          <div class="tree-empty" id="treeEmpty">
+            <svg width="56" height="56" viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M30 54 V32 M30 32 L14 18 M30 32 L46 18 M30 40 L20 30 M30 40 L42 30"/>
+              <circle cx="14" cy="18" r="3"/><circle cx="46" cy="18" r="3"/>
+              <circle cx="20" cy="30" r="3"/><circle cx="42" cy="30" r="3"/><circle cx="30" cy="30" r="3"/>
+            </svg>
+            <p>Your skill map grows here as your agent works.</p>
+          </div>
+          <div class="tree-canvas" id="treeCanvas" hidden>
+            <svg class="tree-edges" id="treeEdges"></svg>
+          </div>
+        </div>
+      </aside>
+
+      <section class="feed" id="feed">
+        <div class="feed-inner" id="feedInner"></div>
+      </section>
+    </main>
+
+    <div class="toast-wrap" id="toastWrap"></div>
+  </section>
+
+</div>
 
 <div class="demobar">
-  <div class="demobar-title">Demo controls · 原型演示 (不进比赛 repo)</div>
+  <div class="demobar-title">Demo controls · scripted demo (no real API)</div>
   <div class="demobar-btns">
-    <button id="btnNext">▶ Next report</button>
-    <button id="btnAuto">⏵ Auto-play</button>
-    <button id="btnSwitch">⇄ Switch to Project 2</button>
-    <button id="btnReset">↺ Reset</button>
+    <button id="btnReset">&#8635; Reset</button>
+    <button id="btnSpeed">&#9193; 1x</button>
+    <button id="btnAuto">&#129302; Auto-answer</button>
   </div>
-  <div class="hint">手动步进 / 自动演示 / 切项目验「掌握跟着你走」/ 复位</div>
+  <div class="hint">复位含终端 / 加速演示 / 自动作答（含一次故意答错演回炉）</div>
 </div>
 
 <div class="modal-overlay" id="hcModal" hidden>
@@ -327,7 +451,7 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);ove
     <p>When Hardcore is on, your coding agent won't accept its next task until you answer the current card correctly. Miss it, and your agent goes on strike until you do.</p>
     <p class="tradeoff">Trade-off to decide: motivating, or annoying? Ship it or cut it.</p>
     <div class="hc-preview">
-      <div class="hc-statusbar">⚠ Agent paused — answer to get it back to work.</div>
+      <div class="hc-statusbar">&#9888; Agent paused — answer to get it back to work.</div>
       <div class="card">
         <div class="card-head">
           <span class="kicker required">Current card</span>
@@ -442,6 +566,18 @@ const CARDS = {
     correct:2,
     explanation:`Smoothness comes from how many tiny steps per second you actually see, fewer frames means choppier motion. The shape doesn't downgrade itself, and choppiness is about frame rate, not overheating.`
   },
+  "orbit-controls":{
+    name:"Mouse controls (OrbitControls)",
+    source:"Wired up OrbitControls so you can click-drag to orbit around the scene.",
+    lesson:`Until now your camera is frozen wherever it was placed, so the viewer gets one fixed angle and that's it. OrbitControls hands that camera to the mouse: click and drag and the camera swings around the scene like you're walking around a statue on a pedestal, scroll and it moves closer or further away. The object itself never moves, you're only orbiting your own viewpoint around it, exactly like circling a car in a showroom to check every side. Without it a 3D scene is really just a fancy fixed photo. With it the scene becomes something people can poke at and explore, which is usually the whole reason you reached for 3D instead of posting a picture.`,
+    question:"You add OrbitControls to a scene. What can the viewer now do that they couldn't before?",
+    options:[
+      `Drag to swing the camera around and view the object from any angle.`,
+      `The object automatically loads in higher resolution as they look closer.`,
+      `The whole scene starts downloading noticeably faster on slow connections.`],
+    correct:0,
+    explanation:`OrbitControls moves your viewpoint, so a drag circles the camera around the object to any angle. It doesn't change the model's detail, and it has nothing to do with download speed, it's about exploring, not loading.`
+  },
   hosting:{
     name:"Static hosting",
     source:"Bundled the finished scene into plain static files for hosting.",
@@ -498,7 +634,7 @@ const CARDS = {
 const PROJECTS = {
   p1:{
     id:"p1", chip:"my-3d-scene", root:"web-3d-scene",
-    reports:["threejs","camera","render-loop","geometry","material","lighting","animation","hosting"],
+    reports:["threejs","camera","render-loop","geometry","material","lighting","animation","orbit-controls","hosting"],
     nodes:[
       {concept_id:"web-3d-scene", concept_name:"Your 3D web scene", parent_id:null},
       {concept_id:"toolkit", concept_name:"The 3D toolkit", parent_id:"web-3d-scene"},
@@ -550,27 +686,69 @@ const PROJECTS = {
 const PROJECT_LABEL = {p1:"my-3d-scene", p2:"product-configurator"};
 
 /* ============================================================
+   TERMINAL SCRIPTS — derived from each project's report order.
+   step = the ▸/✓ working line; cmd = an occasional $ command.
+   The report line text comes from CARDS[c].source.
+   ============================================================ */
+const CHIP1 = "Build a spinning 3D scene with a lit cube I can orbit";
+const CHIP2 = "New session: build a 3D product configurator";
+const P2_TASK = "build a 3D product configurator";
+
+const P1_BEATS = [
+  {c:"threejs",        step:"Scaffolding the project and pulling in Three.js", cmd:"npm create vite@latest my-3d-scene · npm i three"},
+  {c:"camera",         step:"Placing a PerspectiveCamera and aiming it at the scene"},
+  {c:"render-loop",    step:"Wiring up the render loop with requestAnimationFrame"},
+  {c:"geometry",       step:"Building the cube from a BoxGeometry"},
+  {c:"material",       step:"Skinning the cube with a MeshStandardMaterial"},
+  {c:"lighting",       step:"Adding a directional light and a soft ambient fill"},
+  {c:"animation",      step:"Nudging the cube's rotation a little each frame"},
+  {c:"orbit-controls", step:"Wiring up OrbitControls for click-drag orbiting"},
+  {c:"hosting",        step:"Bundling the finished scene into static files", cmd:"npm run build"}
+];
+const P2_BEATS = [
+  {c:"gltf",          step:"Loading the sneaker model from a glTF file", cmd:"curl -o public/sneaker.glb https://models.local/sneaker.glb"},
+  {c:"material-swap", step:"Wiring up buttons that swap the product's material"},
+  {c:"turntable",     step:"Adding a slow turntable auto-spin"},
+  {c:"camera",        step:"Reusing the camera rig from the last project"}
+];
+
+/* which concept the Auto-answer robot deliberately flubs once (to show Round 2) */
+const WRONG_ONCE = "material";
+
+/* ============================================================
    STATE — a single object drives every render.
    profile: user-level mastery (persists across project switch).
-   Tree lighting reads ONLY from profile + carried; the feed reads
-   ONLY from active/queue/history. They never write each other.
    ============================================================ */
 const state = {
   projectId:"p1",
   profile:{},          // {concept_id:{strength:0-2, masteredIn:pid}}
   carried:new Set(),   // concepts shown gold in the current project
   treeShown:false,
-  cursors:{p1:0, p2:0},
   active:null,         // current card instance (or skip stamp)
   queue:[],            // pending cards (reports arrived faster than answers)
   reviewQueue:[],      // [{conceptId, dueAt}]
   history:[],          // answered cards, newest first (collapsed rows)
   cardsShown:0,
-  banner:null,
-  auto:false
+  banner:null
 };
 let cardSeq = 0;
-let autoIdx = 0, autoTimer = null;
+
+/* demo-runner globals */
+let speed = 1;               // 1x / 2x
+let autoAnswer = false;      // robot answers cards
+let autoPending = false;     // an auto-answer is scheduled
+let autoWrongDone = false;   // the one deliberate miss has been spent
+let phase = "ready1";        // ready1 | run1 | ready2 | run2 | done2
+let running = false;         // a terminal script is streaming
+
+/* ---------- centralized timers (so Reset is always clean) ---------- */
+const timers = new Set();
+function later(fn, ms){
+  const id = setTimeout(()=>{ timers.delete(id); fn(); }, Math.max(0, ms/speed));
+  timers.add(id);
+  return id;
+}
+function clearTimers(){ timers.forEach(id=>clearTimeout(id)); timers.clear(); }
 
 /* ---------- helpers ---------- */
 const $ = id => document.getElementById(id);
@@ -579,6 +757,7 @@ function childrenOf(p, id){ return p.nodes.filter(n=>n.parent_id===id); }
 function isLeaf(p, id){ return childrenOf(p,id).length===0; }
 function leafIds(p){ return p.nodes.filter(n=>isLeaf(p,n.concept_id)).map(n=>n.concept_id); }
 function strengthOf(id){ return state.profile[id] ? state.profile[id].strength : 0; }
+function esc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
 function nodeState(id){
   if(state.carried.has(id)) return "carried";
@@ -590,9 +769,12 @@ function nodeState(id){
 
 /* ============================================================
    TREE — DFS layout + absolute DOM nodes + SVG bezier edges.
+   (dimensions shrunk from v1 to fit the ~300px window column)
    ============================================================ */
+const COLW=104, ROWH=46, NODEH=34;
+const ROOT_W=98, BRANCH_W=94, LEAF_W=100;
+
 function layoutTree(p){
-  const COLW=150, ROWH=52, NODEH=40;
   const byId={};
   p.nodes.forEach(n=> byId[n.concept_id]={...n});
   let leafY=0, maxDepth=0;
@@ -604,9 +786,9 @@ function layoutTree(p){
     else { node.leaf=false; kids.forEach(k=>layout(k, depth+1));
            node.y = (kids[0].y + kids[kids.length-1].y)/2; }
   })(byId[p.root], 0);
-  const width=(maxDepth+1)*COLW + 20;
+  const width=maxDepth*COLW + LEAF_W + 6;
   const height=leafY*ROWH + 20;
-  return {byId, list:Object.values(byId), width, height, NODEH, COLW};
+  return {byId, list:Object.values(byId), width, height, maxDepth};
 }
 
 function renderTree(){
@@ -616,23 +798,24 @@ function renderTree(){
   empty.hidden=true; canvas.hidden=false;
 
   const L = layoutTree(p);
-  const NODEW=134, halfH=L.NODEH/2;
-  canvas.style.width = (L.width+NODEW) + "px";
+  const halfH = NODEH/2;
+  canvas.style.width = L.width + "px";
   canvas.style.height = L.height + "px";
 
   // edges
   const edges = $("treeEdges");
-  edges.setAttribute("width", L.width+NODEW);
+  edges.setAttribute("width", L.width);
   edges.setAttribute("height", L.height);
   let paths="";
   L.list.forEach(n=>{
     if(!n.parent_id) return;
     const par = L.byId[n.parent_id];
-    const px = par.x + (par.parent_id===null?130:120), py = par.y + halfH;
+    const parW = (par.parent_id===null) ? ROOT_W : BRANCH_W;
+    const px = par.x + parW, py = par.y + halfH;
     const cx = n.x, cy = n.y + halfH;
     const lit = (nodeState(n.concept_id)!=="locked");
     const col = lit ? "var(--accent)" : "var(--border)";
-    paths += `<path d="M ${px} ${py} C ${px+40} ${py}, ${cx-40} ${cy}, ${cx} ${cy}" fill="none" stroke="${col}" stroke-width="1.5"/>`;
+    paths += `<path d="M ${px} ${py} C ${px+34} ${py}, ${cx-34} ${cy}, ${cx} ${cy}" fill="none" stroke="${col}" stroke-width="1.5"/>`;
   });
   edges.innerHTML = paths;
 
@@ -650,13 +833,13 @@ function renderTree(){
     el.dataset.id = n.concept_id;
     el.style.left = n.x+"px";
     el.style.top = n.y+"px";
-    el.style.setProperty("--d", (n.x/L.COLW*70)+"ms");
+    el.style.setProperty("--d", (n.x/COLW*70)+"ms");
     let ring="";
     if(leaf){
       const s = st==="carried" ? 3 : strengthOf(n.concept_id);
       ring = `<span class="ring" style="--s:${s}"></span>`;
     }
-    const link = st==="carried" ? `<span class="link">🔗</span>` : "";
+    const link = st==="carried" ? `<span class="link">&#128279;</span>` : "";
     el.innerHTML = ring + `<span class="nlabel">${n.concept_name}</span>` + link;
     canvas.appendChild(el);
   });
@@ -667,7 +850,6 @@ function materializeTree(){
   renderTree();
   const canvas = $("treeCanvas");
   canvas.classList.add("grow-start");
-  // force reflow, then release -> transition to normal opacity/position
   void canvas.offsetWidth;
   requestAnimationFrame(()=> canvas.classList.remove("grow-start"));
 }
@@ -677,8 +859,16 @@ function pulseNode(id){
   if(!el) return;
   el.classList.remove("just-lit"); void el.offsetWidth;
   el.classList.add("just-lit");
-  el.scrollIntoView({behavior:"smooth", block:"center"});
-  setTimeout(()=> el.classList.remove("just-lit"), 650);
+  // Center the lit node vertically within the skill-map column only — never
+  // scroll horizontally, or the root + branch labels get pushed off-screen and
+  // you lose the "watch your tree light up" shot.
+  const scroller = el.closest(".tree-scroll");
+  if(scroller){
+    const er = el.getBoundingClientRect(), sr = scroller.getBoundingClientRect();
+    const delta = (er.top + er.height/2) - (sr.top + sr.height/2);
+    scroller.scrollTo({top: scroller.scrollTop + delta, behavior:"smooth"});
+  }
+  later(()=> el.classList.remove("just-lit"), 650);
 }
 
 /* ============================================================
@@ -702,9 +892,9 @@ function activeCardHtml(c){
   if(c.isSkip){
     return `<div class="card skip enter">
       <div class="skip-stamp">
-        <div class="skip-check">✓</div>
+        <div class="skip-check">&#10003;</div>
         <div class="skip-body">
-          <div class="skip-title">Already mastered, skipped ✓</div>
+          <div class="skip-title">Already mastered, skipped &#10003;</div>
           <div class="skip-sub">You learned <b>${c.name}</b> in your last project, so Osmosis won't quiz you on it again.</div>
           <div class="skip-stamped">Carried over · mastery follows you</div>
         </div>
@@ -734,20 +924,24 @@ function activeCardHtml(c){
       <span class="result-chip ${ok?"ok":"no"}">${ok?"Correct  +1":"Not quite"}</span>
       <div class="why"><span class="why-label">Why</span>${c.explanation}</div>
       <div class="microcopy ${ok?"ok":""}">${ok?("Nice. "+c.name+" is lighting up your map."):"No worries. We'll bring this one back in a bit."}</div>
-      ${(!ok)?"":""}
     </div></div>`;
   }
   const willReturn = (answered && !c.isRight) ? `<span class="will-return">Will return</span>` : "";
-  return `<div class="card enter" data-card="${c.id}">
+  // replay the entrance animation only when a different card becomes active —
+  // renderFeed rebuilds wholesale, so an unanswered card would otherwise re-slide
+  // every time a new report updates the queue badge
+  const enter = (c.id !== activeCardHtml.__lastId);
+  activeCardHtml.__lastId = c.id;
+  return `<div class="card ${enter ? "enter" : ""}" data-card="${c.id}">
     ${willReturn}
     <div class="card-head">
       <span class="${kickCls}">${kickTxt}</span>
       <span class="cname">${c.name}</span>
       <span class="cid">${c.concept_id}</span>
     </div>
-    ${c.review ? `<div class="review-note">↻ ${whyNow}</div>` : ""}
+    ${c.review ? `<div class="review-note">&#8635; ${whyNow}</div>` : ""}
     <div class="source-row">
-      <div class="slabel">🛰️ From what your AI just did:</div>
+      <div class="slabel">&#128225; From what your AI just did:</div>
       <div class="stext">"${c.source}"</div>
     </div>
     <div class="lesson">${c.lesson}</div>
@@ -759,12 +953,12 @@ function activeCardHtml(c){
 
 function collapsedRowHtml(c){
   if(c.isSkip){
-    return `<div class="collapsed-row ok"><span class="mark">✓</span> ${c.name} · already mastered <span class="tail">skipped</span></div>`;
+    return `<div class="collapsed-row ok"><span class="mark">&#10003;</span> ${c.name} · already mastered <span class="tail">skipped</span></div>`;
   }
   if(c.isRight){
-    return `<div class="collapsed-row ok"><span class="mark">✓</span> ${c.name} <span class="tail">mastered</span></div>`;
+    return `<div class="collapsed-row ok"><span class="mark">&#10003;</span> ${c.name} <span class="tail">mastered</span></div>`;
   }
-  return `<div class="collapsed-row no"><span class="mark">✗</span> ${c.name} <span class="tail">· returning</span></div>`;
+  return `<div class="collapsed-row no"><span class="mark">&#10007;</span> ${c.name} <span class="tail">· returning</span></div>`;
 }
 
 function renderFeed(){
@@ -772,7 +966,7 @@ function renderFeed(){
   let html="";
 
   if(state.banner){
-    html += `<div class="carry-banner">✨ ${state.banner}<span class="x" data-banner-x="1">×</span></div>`;
+    html += `<div class="carry-banner">&#10024; ${state.banner}<span class="x" data-banner-x="1">&times;</span></div>`;
   }
   if(state.queue.length){
     html += `<div class="queue-badge">${state.queue.length} more waiting</div>`;
@@ -819,11 +1013,11 @@ function showToast(source){
   const wrap = $("toastWrap");
   const t = document.createElement("div");
   t.className="toast";
-  t.innerHTML = `<span class="toast-icon">🛰️</span><span><b>Codex reported:</b> <span class="rep">"${source}"</span></span>`;
+  t.innerHTML = `<span class="toast-icon">&#128225;</span><span><b>Codex reported:</b> <span class="rep">"${source}"</span></span>`;
   wrap.innerHTML="";
   wrap.appendChild(t);
   requestAnimationFrame(()=> t.classList.add("show"));
-  setTimeout(()=>{ t.classList.remove("show"); setTimeout(()=>{ if(t.parentNode) t.remove(); },300); }, 2800);
+  later(()=>{ t.classList.remove("show"); later(()=>{ if(t.parentNode) t.remove(); },300); }, 2800);
 }
 
 /* ============================================================
@@ -834,10 +1028,9 @@ function buildCard(conceptId, review){
   const p = proj();
   const node = p.nodes.find(n=>n.concept_id===conceptId);
   const name = (node && node.concept_name) || (d && d.name) || conceptId;
-  // already mastered -> skip stamp
   if(strengthOf(conceptId)>=2){
     return {id:"c"+(++cardSeq), isSkip:true, concept_id:conceptId, name,
-            source:(d?d.source:"") , prevProject:"your last project"};
+            source:(d?d.source:"")};
   }
   return {
     id:"c"+(++cardSeq), isSkip:false, review:!!review,
@@ -851,14 +1044,6 @@ function buildCard(conceptId, review){
 /* ============================================================
    STATE MACHINE — report / queue / answer / advance
    ============================================================ */
-function nextReportConcept(){
-  const p = proj();
-  const i = state.cursors[state.projectId];
-  if(i >= p.reports.length) return null;
-  state.cursors[state.projectId] = i+1;
-  return p.reports[i];
-}
-
 function drainReviews(force){
   for(let i=state.reviewQueue.length-1;i>=0;i--){
     const r = state.reviewQueue[i];
@@ -882,31 +1067,18 @@ function collapseActive(){
   if(state.active){ state.history.unshift(state.active); state.active=null; }
 }
 
-function fireReport(){
-  const conceptId = nextReportConcept();
-  if(!conceptId){
-    // project's reports are exhausted — flush any pending Round 2 reviews so wrong
-    // answers on the final cards still come back instead of stranding
-    if(state.reviewQueue.length){
-      showToast("(no more steps — reviewing what you missed)");
-      if(state.active && (state.active.answered || state.active.isSkip)) collapseActive();
-      drainReviews(true); pumpQueue(); renderAll();
-    } else {
-      showToast("(no more steps in this demo project)");
-    }
-    return;
-  }
+/* fireReport(conceptId): the terminal's osmosis_report line drives this.
+   Codex never waits for the user — unanswered cards just pile in the queue. */
+function fireReport(conceptId){
   const d = CARDS[conceptId];
   showToast(d ? d.source : conceptId);
-
   if(!state.treeShown) materializeTree();
-
   const card = buildCard(conceptId);
-  // if the current card is done (answered or a skip stamp), collapse to make room
   if(state.active && (state.active.answered || state.active.isSkip)) collapseActive();
   state.queue.push(card);
   pumpQueue();
   renderAll();
+  syncAuto();
 }
 
 function answer(idx){
@@ -929,9 +1101,11 @@ function answer(idx){
     renderTree();
   }
   renderFeed();
-  // manual mode: if reports are waiting, glide to the next after a beat
-  if(!state.auto && state.queue.length){
-    setTimeout(()=>{ if(state.active && state.active.answered){ advance(); } }, 1200);
+  // glide to the next card after a beat if something's queued
+  if(state.queue.length){
+    later(()=>{ if(state.active && state.active.answered){ advance(); } }, 1500);
+  } else {
+    syncAuto();
   }
 }
 
@@ -939,6 +1113,39 @@ function advance(){
   if(state.active && (state.active.answered || state.active.isSkip)) collapseActive();
   pumpQueue();
   renderAll();
+  syncAuto();
+}
+
+/* ============================================================
+   AUTO-ANSWER — the lazy-viewer robot. Answers the active card
+   (one deliberate miss on WRONG_ONCE to show the Round 2 loop),
+   and dismisses skip stamps so the flow keeps moving.
+   ============================================================ */
+function syncAuto(){
+  if(!autoAnswer) return;
+  const c = state.active;
+  if(!c || autoPending) return;
+  if(c.isSkip){
+    autoPending = true;
+    later(()=>{
+      autoPending = false;
+      if(autoAnswer && state.active && state.active.isSkip) advance();
+      else syncAuto();
+    }, 1600);
+    return;
+  }
+  if(c.answered) return;
+  autoPending = true;
+  later(()=>{
+    autoPending = false;
+    const cur = state.active;
+    if(!autoAnswer || !cur || cur.isSkip || cur.answered){ syncAuto(); return; }
+    let idx = cur.correct;
+    if(cur.concept_id===WRONG_ONCE && !cur.review && !autoWrongDone){
+      idx = (cur.correct+1)%3; autoWrongDone = true;
+    }
+    answer(idx);
+  }, 1400);
 }
 
 /* ============================================================
@@ -947,7 +1154,6 @@ function advance(){
 function loadProject(pid){
   state.projectId = pid;
   const p = PROJECTS[pid];
-  // carried = concepts present in this tree, mastered in a DIFFERENT project
   state.carried = new Set(
     leafIds(p).filter(id=> strengthOf(id)>=2 && state.profile[id] && state.profile[id].masteredIn!==pid)
   );
@@ -957,23 +1163,15 @@ function loadProject(pid){
     materializeTree();
     if(state.carried.size>0){
       state.banner = `Welcome back. ${state.carried.size} concepts carried over from your last project — already mastered.`;
-      // one-time gold pulse on carried nodes
-      setTimeout(()=> state.carried.forEach(id=>pulseNode(id)), 250);
-      // pop a skip stamp for a representative carried concept
+      later(()=> state.carried.forEach(id=>pulseNode(id)), 250);
       const rep = state.carried.has("threejs") ? "threejs" : [...state.carried][0];
-      state.active = buildCard(rep); // buildCard returns a skip stamp since strength>=2
+      state.active = buildCard(rep); // returns a skip stamp since strength>=2
     }
   } else {
-    // back to p1: keep whatever tree state exists
     if(leafIds(p).some(id=>strengthOf(id)>0)) { state.treeShown=true; renderTree(); }
     else { state.treeShown=false; }
   }
   renderAll();
-}
-
-function toggleProject(){
-  loadProject(state.projectId==="p1" ? "p2" : "p1");
-  $("btnSwitch").textContent = state.projectId==="p1" ? "⇄ Switch to Project 2" : "⇄ Switch to Project 1";
 }
 
 /* ============================================================
@@ -982,82 +1180,184 @@ function toggleProject(){
 function renderAll(){ renderTopbar(); renderTree(); renderFeed(); }
 
 /* ============================================================
-   AUTO-PLAY — scripted walk of the whole loop (incl. one wrong
-   answer + Round 2, a queue burst, and the project switch).
+   TERMINAL — line output, typewriter, scripted beat runner
    ============================================================ */
-const AUTO = [
-  ["report",1600],["answer",1900],                 // threejs
-  ["report",1500],["answer",1900],                 // camera
-  ["report",1500],["answer",1900],                 // render-loop
-  ["report",900],                                  // geometry (becomes active)
-  ["report",1700],                                 // material -> QUEUE burst ("1 more waiting")
-  ["answer",1500],                                 // answer geometry correct
-  ["advance",1600],                                // material slides in
-  ["answerWrong",2400],                            // material WRONG -> "we'll bring this back"
-  ["report",1500],["answer",1900],                 // lighting
-  ["report",1500],["answer",1900],                 // animation
-  ["drainReview",600],["answer",2100],             // material Round 2 -> correct -> mastered pulse
-  ["report",1500],["answer",1900],                 // hosting
-  ["switch",3000],                                 // -> Project 2: banner + gold carried + skip stamp
-  ["advance",1900],                                // dismiss skip stamp
-  ["report",1500],["answer",1900],                 // gltf
-  ["report",1500],["answer",1900],                 // material-swap
-  ["report",1500],["answer",1900],                 // turntable
-  ["report",1500],["advance",1400],                // camera -> already mastered -> skip stamp -> dismiss
-  ["stop",0]
-];
+function termScroll(){ const b=$("termBody"); b.scrollTop = b.scrollHeight; }
+function termLine(cls, html){
+  const el = document.createElement("div");
+  el.className = "tline "+cls;
+  el.innerHTML = html;
+  $("termBody").appendChild(el);
+  termScroll();
+  return el;
+}
+function bootLines(path){
+  termLine("t-boot", `codex 1.0 · gpt-5.6 — <span class="t-dim">${path}</span>`);
+  termLine("t-boot", `<span class="t-ok">&#9679;</span> Osmosis MCP connected · osmosis_report ready`);
+  termLine("t-boot", `Tell Codex what to build, or tap a suggestion below.`);
+}
+function termUserLine(text){
+  termLine("t-user", `<span class="t-prompt">&#10095;</span>${esc(text)}`);
+}
+function setInputBusy(b){
+  const i=$("termInput");
+  i.readOnly = b;
+  i.classList.toggle("is-busy", b);
+  i.placeholder = b ? "Codex is working…" : "Tell Codex what to build…";
+}
+function typeInto(inp, text, done){
+  inp.readOnly = true; inp.value="";
+  let i=0;
+  (function tick(){
+    if(i>=text.length){ if(done) done(); return; }
+    inp.value += text[i++];
+    later(tick, 20);
+  })();
+}
 
-function execStep(kind){
-  switch(kind){
-    case "report": fireReport(); break;
-    case "answer": if(state.active && !state.active.isSkip && !state.active.answered) answer(state.active.correct); break;
-    case "answerWrong": if(state.active && !state.active.isSkip && !state.active.answered) answer((state.active.correct+1)%3); break;
-    case "advance": advance(); break;
-    case "drainReview": collapseActive(); drainReviews(true); pumpQueue(); renderAll(); break;
-    case "switch": loadProject("p2"); $("btnSwitch").textContent="⇄ Switch to Project 1"; break;
-    case "stop": stopAuto(); break;
+/* chips */
+function chipBtn(text, onClick){
+  const b=document.createElement("button");
+  b.className="term-chip"; b.textContent="💡 "+text;
+  b.addEventListener("click", onClick);
+  return b;
+}
+function resetChips(){ const w=$("termChips"); w.innerHTML=""; w.appendChild(chipBtn(CHIP1, chip1Click)); }
+function showChip2(){ const w=$("termChips"); w.innerHTML=""; w.appendChild(chipBtn(CHIP2, ()=>{ if(!running && phase==="ready2") startP2(P2_TASK); })); }
+function clearChips(){ $("termChips").innerHTML=""; }
+
+/* one beat = a working line (▸→✓), maybe a $ command, then the report */
+function runBeats(beats, i, done){
+  if(i>=beats.length){ if(done) done(); return; }
+  const b = beats[i];
+  const stepEl = termLine("t-step", `▸ ${b.step}…`);
+  const afterCmd = ()=>{
+    stepEl.className = "tline t-done";
+    stepEl.innerHTML = `✓ ${b.step}`;
+    termScroll();
+    later(()=>{
+      termLine("t-report", `→ osmosis_report(<span class="t-arg">"${CARDS[b.c].source}"</span>)`);
+      termLine("t-ack", `logged — the user is learning while you keep working`);
+      fireReport(b.c);
+      later(()=> runBeats(beats, i+1, done), 1800);
+    }, 850);
+  };
+  if(b.cmd){
+    later(()=>{ termLine("t-cmd", `$ ${b.cmd}`); later(afterCmd, 950); }, 900);
+  } else {
+    later(afterCmd, 1400);
   }
 }
 
-function runAuto(){
-  if(!state.auto) return;
-  if(autoIdx >= AUTO.length){ stopAuto(); return; }
-  const [kind, delay] = AUTO[autoIdx++];
-  execStep(kind);
-  autoTimer = setTimeout(runAuto, delay||1600);
+/* ---- session 1 ---- */
+function startP1(text){
+  if(running) return;
+  running = true; phase = "run1";
+  clearChips(); setInputBusy(true);
+  termUserLine(text);
+  later(()=> runBeats(P1_BEATS, 0, afterP1), 800);
 }
-function startAuto(){
-  if(state.auto) return;
-  state.auto=true; autoIdx=0;
-  $("btnAuto").textContent="⏸ Pause"; $("btnAuto").classList.add("active");
-  runAuto();
+function afterP1(){
+  termLine("t-done-final", `✔ Done — 9 steps, all reported to Osmosis`);
+  running = false; phase = "ready2";
+  setInputBusy(false);
+  showChip2();
+  // safety net: if wrong answers are still owed a Round 2 and nothing else
+  // will pump them, drain them once Codex has gone idle.
+  later(()=>{
+    if(phase!=="ready2") return;   // switched to p2 (or reset) before this fired — don't leak the drain into the next session
+    if(state.reviewQueue.length){
+      termLine("t-info", `(codex is idle — finish your reviews)`);
+      if(state.active && (state.active.answered || state.active.isSkip)) collapseActive();
+      drainReviews(true); pumpQueue(); renderAll(); syncAuto();
+    }
+  }, 2600);
 }
-function stopAuto(){
-  state.auto=false;
-  if(autoTimer){ clearTimeout(autoTimer); autoTimer=null; }
-  $("btnAuto").textContent="⏵ Auto-play"; $("btnAuto").classList.remove("active");
+
+/* ---- session 2 ---- */
+function startP2(text){
+  if(running) return;
+  running = true; phase = "run2";
+  clearChips(); setInputBusy(true);
+  later(()=>{
+    $("termBody").innerHTML = "";
+    $("termTitle").textContent = "codex — ~/product-configurator";
+    bootLines("~/product-configurator");
+    termUserLine(text);
+    later(()=>{
+      loadProject("p2");   // banner + gold carried-over + skip stamp
+      syncAuto();
+      later(()=> runBeats(P2_BEATS, 0, afterP2), 2400);
+    }, 1100);
+  }, 500);
+}
+function afterP2(){
+  termLine("t-done-final", `✔ Done — 4 steps, all reported to Osmosis`);
+  running = false; phase = "done2";
+  setInputBusy(false);
+  later(()=>{
+    if(state.reviewQueue.length){
+      termLine("t-info", `(codex is idle — finish your reviews)`);
+      if(state.active && (state.active.answered || state.active.isSkip)) collapseActive();
+      drainReviews(true); pumpQueue(); renderAll(); syncAuto();
+    }
+  }, 2600);
+}
+
+/* chip 1 click = type it out, then send */
+function chip1Click(){
+  if(running || phase!=="ready1") return;
+  clearChips();
+  const inp = $("termInput");
+  typeInto(inp, CHIP1, ()=>{ const t=inp.value; inp.value=""; startP1(t); });
+}
+
+/* the input line: Enter routes by phase; any text runs the same preset script */
+function onInputEnter(){
+  const raw = $("termInput").value.trim();
+  if(phase==="ready1"){ $("termInput").value=""; startP1(raw || CHIP1); }
+  else if(phase==="ready2"){ $("termInput").value=""; startP2(raw || P2_TASK); }
+  else if(phase==="done2"){ termLine("t-info", `(demo finished — hit ↺ Reset to replay)`); $("termInput").value=""; }
 }
 
 /* ============================================================
-   RESET
+   DEMO CONTROL BAR
+   ============================================================ */
+function setSpeedBtn(){ const b=$("btnSpeed"); b.textContent = "⏩ "+speed+"x"; b.classList.toggle("active", speed!==1); }
+function setAutoBtn(){ const b=$("btnAuto"); b.classList.toggle("active", autoAnswer); b.textContent = autoAnswer ? "🤖 Auto-answer ✓" : "🤖 Auto-answer"; }
+
+/* ============================================================
+   RESET — clears every timer + terminal + right window
    ============================================================ */
 function resetAll(){
-  stopAuto();
+  clearTimers();
+  running=false; phase="ready1"; autoPending=false; autoWrongDone=false;
+  // right-window state
   state.projectId="p1"; state.profile={}; state.carried=new Set();
-  state.treeShown=false; state.cursors={p1:0,p2:0};
+  state.treeShown=false;
   state.active=null; state.queue=[]; state.reviewQueue=[]; state.history=[];
   state.cardsShown=0; state.banner=null;
-  $("btnSwitch").textContent="⇄ Switch to Project 2";
+  activeCardHtml.__lastId=null;   // first card of a fresh run must animate in
+  // terminal
+  $("termTitle").textContent="codex — ~/my-3d-scene";
+  $("termBody").innerHTML="";
+  bootLines("~/my-3d-scene");
+  $("termInput").value=""; setInputBusy(false);
+  resetChips();
+  $("toastWrap").innerHTML="";   // drop any toast whose removal timer just got cleared
   renderAll();
 }
 
 /* ============================================================
    WIRING
    ============================================================ */
-$("btnNext").addEventListener("click", ()=>{ stopAuto(); fireReport(); });
-$("btnAuto").addEventListener("click", ()=>{ state.auto ? stopAuto() : startAuto(); });
-$("btnSwitch").addEventListener("click", ()=>{ stopAuto(); toggleProject(); });
 $("btnReset").addEventListener("click", resetAll);
+$("btnSpeed").addEventListener("click", ()=>{ speed = (speed===1)?2:1; setSpeedBtn(); });
+$("btnAuto").addEventListener("click", ()=>{ autoAnswer = !autoAnswer; setAutoBtn(); if(autoAnswer) syncAuto(); });
+
+$("termInput").addEventListener("keydown", (e)=>{
+  if(e.key==="Enter"){ e.preventDefault(); onInputEnter(); }
+});
 
 $("feedInner").addEventListener("click", (e)=>{
   const opt = e.target.closest(".opt[data-opt]");
@@ -1070,7 +1370,11 @@ $("hcBtn").addEventListener("click", ()=> $("hcModal").hidden=false);
 $("hcClose").addEventListener("click", ()=> $("hcModal").hidden=true);
 $("hcModal").addEventListener("click", (e)=>{ if(e.target.id==="hcModal") $("hcModal").hidden=true; });
 
-// initial render (empty waiting state)
+// initial boot
+bootLines("~/my-3d-scene");
+resetChips();
+setSpeedBtn();
+setAutoBtn();
 renderAll();
 </script>
 </body>
